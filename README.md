@@ -20,12 +20,16 @@ Without WeChat configuration, replies go to console.
 
 - `npm run setup`: copy example configs to editable configs without overwriting user files.
 - `npm run doctor`: check config, database, channel, active skill, and LLM mode.
+- `npm run config:validate`: validate local JSON config shape.
+- `npm run schedule:list`: show scheduler events and cron expressions.
+- `npm run channel:test`: send a test message through the selected channel with console fallback.
 - `npm run start`: start resident Node scheduler from `config/schedule.json`.
 - `npm run init-db`: initialize SQLite.
 - `npm run test:message`: test weight, meal, and workout messages.
 - `npm run test:reminder`: test reminder rendering.
 - `npm run test:smoke`: run the full local smoke test.
 - `npm run db:counts`: print SQLite table counts.
+- `npm run db:summary`: print a compact SQLite data summary.
 - `npm run skill:list`: list skills.
 - `npm run skill:use -- gentle-sister`: switch persona skill.
 
@@ -44,11 +48,15 @@ Without WeChat configuration, replies go to console.
 config/       Example and local JSON configs
 skills/       Persona skills, each with SKILL.md
 src/core/     CLI orchestration, intent routing, skill rendering
-src/services/ Business logic for weight, meals, workouts, reminders
+src/services/ Business logic for weight, meals, workouts, reminders, summaries
 src/channels/ Console and WeChat adapters
 src/scheduler Node cron scheduler
 src/db/       SQLite schema and connection helpers
 docs/         Architecture and deployment notes
 tests/        Smoke test entrypoints
 ```
+
+## Sharing This Project
+
+Share the repository without `config/*.json`, `data/*.db`, `logs/`, or `.env`. New users run `npm run setup` to generate their own local configs.
 

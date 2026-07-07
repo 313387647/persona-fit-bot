@@ -2,6 +2,48 @@ const cron = require('node-cron');
 const { loadConfig } = require('../utils/config');
 const { logicalDate, weekdayName } = require('../utils/date');
 const app = require('../core/app');
-function startScheduler() { const config = loadConfig(); for (const r of config.schedule.reminders || []) { if (!r.enabled) continue; const [hour, minute] = r.time.split(':'); cron.schedule(`${minute} ${hour} * * *`, async () => { const date = logicalDate(); const trainingDays = config['fitness.goal'].training.days || []; if (r.training_day_only && !trainingDays.includes(weekdayName(date))) return; await app.handleReminder(r.event_type, false); }, { timezone: config.app.timezone || 'Asia/Shanghai' }); } console.log('Scheduler started. Press Ctrl+C to stop.'); }
-module.exports = { startScheduler };
+const logger = require('../utils/logger');
+
+function cronExpression(time) {
+  const [hour, minute] = time.split(':');
+  return `${minute} ${hour} * * *`;
+}
+
+function listSchedules(config = loadConfig()) {
+  return (config.schedule.reminders || []).map(reminder => ({
+    event_type: reminder.event_type,
+    time: reminder.time,
+    enabled: reminder.enabled !== false,
+    training_day_only: Boolean(reminder.training_day_only),
+    cron: cronExpression(reminder.time)
+  }));
+}
+
+function shouldRunReminder(reminder, config, date) {
+  if (reminder.enabled === false) return false;
+  if (!reminder.training_day_only) return true;
+  const trainingDays = config['fitness.goal'].training.days || [];
+  return trainingDays.includes(weekdayName(date));
+}
+
+function startScheduler() {
+  const config = loadConfig();
+  const jobs = [];
+  for (const reminder of config.schedule.reminders || []) {
+    if (reminder.enabled === false) continue;
+    const job = cron.schedule(cronExpression(reminder.time), async () => {
+      const date = logicalDate();
+      if (!shouldRunReminder(reminder, config, date)) {
+        logger.reminder('skipped reminder by schedule condition', { event_type: reminder.event_type, date });
+        return;
+      }
+      await app.handleReminder(reminder.event_type, false);
+    }, { timezone: config.app.timezone || 'Asia/Shanghai' });
+    jobs.push({ reminder, job });
+  }
+  console.log(`Scheduler started with ${jobs.length} job(s). Press Ctrl+C to stop.`);
+  return jobs;
+}
+
+module.exports = { startScheduler, listSchedules, shouldRunReminder, cronExpression };
 

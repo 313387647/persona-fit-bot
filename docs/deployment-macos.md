@@ -6,5 +6,15 @@ Default deployment is a resident Node process:
 npm run start
 ```
 
-For production, create a LaunchAgent that runs `npm run start` in the project directory. System-level timers are optional; the app scheduler reads `config/schedule.json`.
+The Node scheduler reads `config/schedule.json`; system-level timers are optional.
+
+Useful checks:
+
+```bash
+npm run doctor
+npm run schedule:list
+npm run channel:test
+```
+
+For production, create a LaunchAgent that runs `npm run start` in the project directory. Keep `config/`, `data/`, and `logs/` outside source control.
 

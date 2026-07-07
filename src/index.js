@@ -17,9 +17,15 @@ async function main() {
   else if (cmd === 'skill' && args[0] === 'list') console.log(app.skills.listSkills().join('\n'));
   else if (cmd === 'skill' && args[0] === 'use') console.log(`Active skill: ${app.skills.useSkill(args[1] || 'catgirl-fitness')}`);
   else if (cmd === 'skill' && args[0] === 'show') console.log(app.skills.readSkill(args[1] || 'catgirl-fitness'));
-  else if (cmd === 'db' && args[0] === 'counts') console.log(app.counts());
+  else if (cmd === 'config' && args[0] === 'validate') console.log(app.validate());
+  else if (cmd === 'channel' && args[0] === 'test') console.log(await app.testChannel());
+  else if (cmd === 'schedule' && args[0] === 'list') {
+    const { listSchedules } = require('./scheduler/scheduler');
+    console.log(JSON.stringify(listSchedules(), null, 2));
+  } else if (cmd === 'db' && args[0] === 'counts') console.log(app.counts());
+  else if (cmd === 'db' && args[0] === 'summary') console.log(app.databaseSummary());
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list, skill use <name>, skill show <name>, db counts');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/use/show, config validate, channel test, schedule list, db counts/summary');
     process.exitCode = cmd ? 1 : 0;
   }
 }

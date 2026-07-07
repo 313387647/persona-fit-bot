@@ -14,7 +14,11 @@
     "skill:list": "node src/index.js skill list",
     "skill:use": "node src/index.js skill use",
     "test:smoke": "node tests/smoke.js",
-    "db:counts": "node src/index.js db counts"
+    "db:counts": "node src/index.js db counts",
+    "config:validate": "node src/index.js config validate",
+    "schedule:list": "node src/index.js schedule list",
+    "channel:test": "node src/index.js channel test",
+    "db:summary": "node src/index.js db summary"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

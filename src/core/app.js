@@ -1,5 +1,6 @@
 const { logicalDate } = require('../utils/date');
 const { loadConfig, setupConfig, configStatus } = require('../utils/config');
+const { validateConfig } = require('../utils/validators');
 const { initDb, dbPath, withDb, tableCounts } = require('../db/db');
 const { route } = require('./intent-router');
 const { render } = require('./response-renderer');
@@ -7,6 +8,7 @@ const weight = require('../services/weight-service');
 const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
 const reminders = require('../services/reminder-service');
+const summary = require('../services/summary-service');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 
@@ -15,14 +17,25 @@ async function setup() {
   return `Setup complete. Created: ${created.length ? created.join(', ') : 'none'}`;
 }
 
+function validate() {
+  const config = loadConfig();
+  const issues = validateConfig(config);
+  return issues.length ? `Config issues:\n${issues.map(x => `- ${x}`).join('\n')}` : 'Config valid.';
+}
+
 function doctor({ json = false } = {}) {
   const checks = [];
   const configs = configStatus();
   checks.push({ name: 'config', ok: configs.every(c => c.exists), detail: configs.filter(c => !c.exists).map(c => c.name).join(', ') || 'ok' });
 
   let config = null;
-  try { config = loadConfig(); }
-  catch (error) { checks.push({ name: 'config_load', ok: false, detail: error.message }); }
+  try {
+    config = loadConfig();
+    const issues = validateConfig(config);
+    checks.push({ name: 'config_schema', ok: issues.length === 0, detail: issues.length ? issues.join('; ') : 'ok' });
+  } catch (error) {
+    checks.push({ name: 'config_load', ok: false, detail: error.message });
+  }
 
   try {
     withDb(db => db.prepare('SELECT value FROM app_meta WHERE key = ?').get('schema_version'));
@@ -47,6 +60,15 @@ function initDatabase() {
 
 function counts() {
   return JSON.stringify(tableCounts(), null, 2);
+}
+
+function databaseSummary() {
+  return JSON.stringify(summary.databaseSummary(), null, 2);
+}
+
+async function testChannel() {
+  const config = loadConfig();
+  return JSON.stringify(channel.test(config), null, 2);
 }
 
 async function handleMessage(text) {
@@ -80,5 +102,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, doctor, initDatabase, counts, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, testChannel, handleMessage, handleReminder, skills, dbPath };
 

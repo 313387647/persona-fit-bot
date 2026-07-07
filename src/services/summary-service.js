@@ -34,5 +34,15 @@ function summaryMessage(date, config) {
   ].join('\n');
 }
 
-module.exports = { dailySummary, summaryMessage };
+function databaseSummary() {
+  return withDb(db => ({
+    latest_weight: db.prepare('SELECT date, weight_kg FROM weight_logs ORDER BY date DESC, id DESC LIMIT 1').get() || null,
+    meals: db.prepare('SELECT COUNT(*) AS count, COALESCE(SUM(estimated_calories),0) AS calories, COALESCE(SUM(estimated_protein_g),0) AS protein FROM meals').get(),
+    workouts: db.prepare('SELECT COUNT(*) AS count FROM workouts').get().count,
+    reminders: db.prepare('SELECT COUNT(*) AS count FROM reminder_logs').get().count,
+    chat_events: db.prepare('SELECT COUNT(*) AS count FROM chat_events').get().count
+  }));
+}
+
+module.exports = { dailySummary, summaryMessage, databaseSummary };
 
