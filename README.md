@@ -11,26 +11,44 @@ npm install
 npm run setup
 npm run init-db
 npm run doctor
-npm run test:message
-npm run test:reminder
+npm run test:smoke
 ```
 
 Without WeChat configuration, replies go to console.
 
 ## Commands
 
-- `npm run setup`: copy example configs to editable configs.
-- `npm run doctor`: check config, database, channel, active skill.
+- `npm run setup`: copy example configs to editable configs without overwriting user files.
+- `npm run doctor`: check config, database, channel, active skill, and LLM mode.
 - `npm run start`: start resident Node scheduler from `config/schedule.json`.
 - `npm run init-db`: initialize SQLite.
+- `npm run test:message`: test weight, meal, and workout messages.
+- `npm run test:reminder`: test reminder rendering.
+- `npm run test:smoke`: run the full local smoke test.
+- `npm run db:counts`: print SQLite table counts.
 - `npm run skill:list`: list skills.
 - `npm run skill:use -- gentle-sister`: switch persona skill.
 
-## Principles
+## Runtime Model
 
 - SQLite is the source of truth.
 - Channels are adapters.
 - Scheduler is Node-resident by default.
 - LLM and food vision are optional.
 - Console fallback always works.
+- Skills affect tone and scene rendering, not persistence or scheduling.
+
+## Project Layout
+
+```text
+config/       Example and local JSON configs
+skills/       Persona skills, each with SKILL.md
+src/core/     CLI orchestration, intent routing, skill rendering
+src/services/ Business logic for weight, meals, workouts, reminders
+src/channels/ Console and WeChat adapters
+src/scheduler Node cron scheduler
+src/db/       SQLite schema and connection helpers
+docs/         Architecture and deployment notes
+tests/        Smoke test entrypoints
+```
 

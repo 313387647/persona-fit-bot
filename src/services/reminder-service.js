@@ -1,6 +1,6 @@
 const { withDb } = require('../db/db');
 const { workoutCard } = require('./workout-service');
-const { getDailyNutrition } = require('./meal-service');
+const { summaryMessage } = require('./summary-service');
 
 function alreadySent(eventType, date) {
   return withDb(db => Boolean(db.prepare(`
@@ -22,12 +22,9 @@ function mark(eventType, date, message, status = 'sent') {
 function messageFor(eventType, date, config) {
   if (eventType === 'morning_checkin') return 'Good morning. Log your weight, drink water, then continue the day.';
   if (eventType === 'lunch') return 'Eating window is open. Record lunch before the details disappear.';
-  if (eventType === 'pre_workout') return 'Training day check-in. Eat light if needed; do not negotiate with the couch.';
+  if (eventType === 'pre_workout') return 'Training day check-in. Eat light if needed; keep the bar low and show up.';
   if (eventType === 'training_card') return workoutCard(config, date, true);
-  if (eventType === 'evening_summary') {
-    const nutrition = getDailyNutrition(date);
-    return `Evening summary: about ${Math.round(nutrition.calories)} kcal, protein ${Math.round(nutrition.protein)}g. Fill missing weight or workout if needed.`;
-  }
+  if (eventType === 'evening_summary') return summaryMessage(date, config);
   return `Reminder: ${eventType}`;
 }
 
@@ -38,4 +35,5 @@ function sendReminder({ eventType, date, config, force = false }) {
   return { skipped: false, message };
 }
 
-module.exports = { sendReminder, alreadySent, mark };
+module.exports = { sendReminder, alreadySent, mark, messageFor };
+

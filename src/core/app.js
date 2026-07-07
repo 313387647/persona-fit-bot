@@ -1,6 +1,6 @@
 const { logicalDate } = require('../utils/date');
-const { loadConfig, setupConfig } = require('../utils/config');
-const { initDb, dbPath, withDb } = require('../db/db');
+const { loadConfig, setupConfig, configStatus } = require('../utils/config');
+const { initDb, dbPath, withDb, tableCounts } = require('../db/db');
 const { route } = require('./intent-router');
 const { render } = require('./response-renderer');
 const weight = require('../services/weight-service');
@@ -15,25 +15,38 @@ async function setup() {
   return `Setup complete. Created: ${created.length ? created.join(', ') : 'none'}`;
 }
 
-function doctor() {
-  const config = loadConfig();
-  let database = 'missing';
+function doctor({ json = false } = {}) {
+  const checks = [];
+  const configs = configStatus();
+  checks.push({ name: 'config', ok: configs.every(c => c.exists), detail: configs.filter(c => !c.exists).map(c => c.name).join(', ') || 'ok' });
+
+  let config = null;
+  try { config = loadConfig(); }
+  catch (error) { checks.push({ name: 'config_load', ok: false, detail: error.message }); }
+
   try {
     withDb(db => db.prepare('SELECT value FROM app_meta WHERE key = ?').get('schema_version'));
-    database = 'ok';
+    checks.push({ name: 'database', ok: true, detail: dbPath() });
   } catch (error) {
-    database = error.message;
+    checks.push({ name: 'database', ok: false, detail: error.message });
   }
-  return [
-    'config: ok',
-    `database: ${database}`,
-    `channel: ${config.channels.default || 'console'}`,
-    `active_skill: ${config.persona.active_skill}`
-  ].join('\n');
+
+  if (config) {
+    checks.push({ name: 'channel', ok: true, detail: config.channels.default || 'console' });
+    checks.push({ name: 'active_skill', ok: true, detail: config.persona.active_skill });
+    checks.push({ name: 'llm', ok: true, detail: config.llm.enabled ? 'enabled' : 'disabled' });
+  }
+
+  if (json) return JSON.stringify(checks, null, 2);
+  return checks.map(c => `${c.ok ? 'OK' : 'WARN'} ${c.name}: ${c.detail}`).join('\n');
 }
 
 function initDatabase() {
   return `Database initialized: ${initDb()}`;
+}
+
+function counts() {
+  return JSON.stringify(tableCounts(), null, 2);
 }
 
 async function handleMessage(text) {
@@ -67,4 +80,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, doctor, initDatabase, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, doctor, initDatabase, counts, handleMessage, handleReminder, skills, dbPath };
+
