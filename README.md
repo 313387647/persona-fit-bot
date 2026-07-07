@@ -32,6 +32,8 @@ Without WeChat configuration, replies go to console.
 - `npm run db:summary`: print a compact SQLite data summary.
 - `npm run db:backup`: copy the active SQLite DB into `backups/`.
 - `npm run db:export`: export records to JSON in `exports/`.
+- `node src/index.js db import <export.json>`: preview an import.
+- `node src/index.js db import <export.json> --yes`: replace current records with an export.
 - `npm run db:reset -- --yes`: reset the active SQLite DB.
 - `npm run skill:list`: list skill IDs.
 - `npm run skill:info`: show skill metadata.
@@ -49,7 +51,7 @@ Without WeChat configuration, replies go to console.
 
 ## Test Isolation
 
-`npm run test:smoke` sets `PERSONA_FIT_DB_PATH=tmp/smoke-test.db`, so smoke tests do not pollute the user's real database.
+`npm run test:smoke` sets `PERSONA_FIT_DB_PATH=tmp/smoke-test.db`, so smoke tests do not pollute the user's real database. The smoke test verifies export/import restore behavior.
 
 ## Project Layout
 

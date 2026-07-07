@@ -15,6 +15,10 @@ function assertIncludes(output, expected) {
   if (!output.includes(expected)) throw new Error(`Expected output to include: ${expected}`);
 }
 
+function parseJsonAfterNpm(output) {
+  return JSON.parse(output.split('\n').slice(2).join('\n'));
+}
+
 run('npm run setup');
 run('node src/index.js db reset --yes');
 assertIncludes(run('npm run config:validate'), 'Config valid.');
@@ -29,8 +33,15 @@ assertIncludes(run('node src/index.js message "lunch chicken rice and latte"'), 
 assertIncludes(run('node src/index.js message "workout done bench 22.5 10 9 8 rpe 8"'), 'RPE 8');
 run('node src/index.js reminder morning_checkin --force');
 run('node src/index.js reminder training_card --force');
-const counts = JSON.parse(run('npm run db:counts').split('\n').slice(2).join('\n'));
+const counts = parseJsonAfterNpm(run('npm run db:counts'));
 if (counts.weight_logs !== 1 || counts.meals !== 1 || counts.workouts !== 1) throw new Error(`Unexpected smoke counts: ${JSON.stringify(counts)}`);
 run('npm run db:summary');
-run('npm run db:export');
+const exported = parseJsonAfterNpm(run('npm run db:export'));
+run('node src/index.js db reset --yes');
+const emptyCounts = parseJsonAfterNpm(run('npm run db:counts'));
+if (emptyCounts.weight_logs !== 0 || emptyCounts.meals !== 0 || emptyCounts.workouts !== 0) throw new Error(`Reset failed: ${JSON.stringify(emptyCounts)}`);
+run(`node src/index.js db import "${exported.file}"`);
+run(`node src/index.js db import "${exported.file}" --yes`);
+const restoredCounts = parseJsonAfterNpm(run('npm run db:counts'));
+if (restoredCounts.weight_logs !== 1 || restoredCounts.meals !== 1 || restoredCounts.workouts !== 1) throw new Error(`Import failed: ${JSON.stringify(restoredCounts)}`);
 

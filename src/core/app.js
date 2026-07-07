@@ -80,6 +80,10 @@ function exportDatabase() {
   return JSON.stringify(exporter.exportData(), null, 2);
 }
 
+function importDatabase(file, { confirmed = false } = {}) {
+  return JSON.stringify(exporter.importData(file, { confirmed }), null, 2);
+}
+
 async function testChannel() {
   const config = loadConfig();
   return JSON.stringify(channel.test(config), null, 2);
@@ -116,5 +120,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
 

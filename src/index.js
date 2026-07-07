@@ -27,9 +27,10 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'summary') console.log(app.databaseSummary());
   else if (cmd === 'db' && args[0] === 'backup') console.log(app.backupDatabase());
   else if (cmd === 'db' && args[0] === 'export') console.log(app.exportDatabase());
+  else if (cmd === 'db' && args[0] === 'import') console.log(app.importDatabase(args[1], { confirmed: args.includes('--yes') }));
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test, schedule list, db counts/summary/backup/export/reset');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test, schedule list, db counts/summary/backup/export/import/reset');
     process.exitCode = cmd ? 1 : 0;
   }
 }

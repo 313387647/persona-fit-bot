@@ -22,7 +22,8 @@
     "db:backup": "node src/index.js db backup",
     "db:reset": "node src/index.js db reset",
     "db:export": "node src/index.js db export",
-    "skill:info": "node src/index.js skill info"
+    "skill:info": "node src/index.js skill info",
+    "db:import": "node src/index.js db import"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
