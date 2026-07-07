@@ -1,29 +1,61 @@
 const fs = require('fs');
-const path = require('path');
 const { rootPath } = require('../utils/paths');
 const { configPath, readJson } = require('../utils/config');
 
-const BUILTIN_PROFILES = {
-  'catgirl-fitness': { label: '猫猫', tone: 'cute_strict', language: 'zh-CN' },
-  'ceo-coach': { label: 'Coach', tone: 'direct', language: 'en' },
-  'gentle-sister': { label: 'Sister', tone: 'gentle', language: 'en' }
-};
+const DEFAULT_PROFILE = { label: 'Coach', tone: 'neutral', language: 'en', max_reply_chars: 500 };
+
+function skillDir(name) {
+  return rootPath('skills', name);
+}
+
+function skillMarkdownPath(name) {
+  return rootPath('skills', name, 'SKILL.md');
+}
+
+function skillMetaPath(name) {
+  return rootPath('skills', name, 'skill.json');
+}
 
 function listSkills() {
   return fs.readdirSync(rootPath('skills'), { withFileTypes: true })
-    .filter(d => d.isDirectory() && fs.existsSync(rootPath('skills', d.name, 'SKILL.md')))
+    .filter(d => d.isDirectory() && fs.existsSync(skillMarkdownPath(d.name)))
     .map(d => d.name)
     .sort();
 }
 
 function readSkill(name) {
-  return fs.readFileSync(rootPath('skills', name, 'SKILL.md'), 'utf8');
+  return fs.readFileSync(skillMarkdownPath(name), 'utf8');
+}
+
+function readSkillMeta(name) {
+  if (fs.existsSync(skillMetaPath(name))) return readJson(skillMetaPath(name));
+  const body = readSkill(name);
+  return {
+    id: name,
+    title: (body.match(/^#\s+(.+)$/m) || [null, name])[1],
+    description: 'No skill metadata provided.',
+    ...DEFAULT_PROFILE
+  };
 }
 
 function skillInfo(name) {
-  const body = readSkill(name);
-  const title = (body.match(/^#\s+(.+)$/m) || [null, name])[1];
-  return { name, title, profile: BUILTIN_PROFILES[name] || { label: 'Coach', tone: 'neutral', language: 'en' } };
+  if (!listSkills().includes(name)) throw new Error(`Unknown skill: ${name}`);
+  const meta = readSkillMeta(name);
+  return {
+    name,
+    title: meta.title || name,
+    description: meta.description || '',
+    profile: { ...DEFAULT_PROFILE, ...meta },
+    files: {
+      dir: skillDir(name),
+      skill: skillMarkdownPath(name),
+      meta: skillMetaPath(name)
+    }
+  };
+}
+
+function listSkillInfo() {
+  return listSkills().map(skillInfo);
 }
 
 function activeSkill(config) {
@@ -39,5 +71,5 @@ function useSkill(name) {
   return name;
 }
 
-module.exports = { listSkills, readSkill, skillInfo, activeSkill, useSkill };
+module.exports = { listSkills, listSkillInfo, readSkill, readSkillMeta, skillInfo, activeSkill, useSkill };
 

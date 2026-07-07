@@ -15,3 +15,4 @@ config/llm.json
 
 tmp/
 backups/
+exports/

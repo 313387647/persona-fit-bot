@@ -15,6 +15,7 @@ async function main() {
   } else if (cmd === 'message') await app.handleMessage(args.join(' '));
   else if (cmd === 'reminder') await app.handleReminder(args[0], args.includes('--force'));
   else if (cmd === 'skill' && args[0] === 'list') console.log(app.skills.listSkills().join('\n'));
+  else if (cmd === 'skill' && args[0] === 'info') console.log(JSON.stringify(app.skills.listSkillInfo(), null, 2));
   else if (cmd === 'skill' && args[0] === 'use') console.log(`Active skill: ${app.skills.useSkill(args[1] || 'catgirl-fitness')}`);
   else if (cmd === 'skill' && args[0] === 'show') console.log(app.skills.readSkill(args[1] || 'catgirl-fitness'));
   else if (cmd === 'config' && args[0] === 'validate') console.log(app.validate());
@@ -25,9 +26,10 @@ async function main() {
   } else if (cmd === 'db' && args[0] === 'counts') console.log(app.counts());
   else if (cmd === 'db' && args[0] === 'summary') console.log(app.databaseSummary());
   else if (cmd === 'db' && args[0] === 'backup') console.log(app.backupDatabase());
+  else if (cmd === 'db' && args[0] === 'export') console.log(app.exportDatabase());
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/use/show, config validate, channel test, schedule list, db counts/summary/backup/reset');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test, schedule list, db counts/summary/backup/export/reset');
     process.exitCode = cmd ? 1 : 0;
   }
 }

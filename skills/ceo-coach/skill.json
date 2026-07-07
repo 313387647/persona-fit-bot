@@ -1,0 +1,15 @@
+{
+  "id": "ceo-coach",
+  "title": "CEO Coach",
+  "description": "Direct executive accountability coach.",
+  "language": "en",
+  "label": "Coach",
+  "tone": "direct",
+  "max_reply_chars": 420,
+  "scenes": [
+    "weight_logged",
+    "meal_logged",
+    "workout_logged",
+    "chat"
+  ]
+}

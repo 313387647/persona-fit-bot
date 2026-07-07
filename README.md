@@ -19,7 +19,7 @@ Without WeChat configuration, replies go to console.
 ## Commands
 
 - `npm run setup`: copy example configs to editable configs without overwriting user files.
-- `npm run doctor`: check config, database, channel, active skill, and LLM mode.
+- `npm run doctor`: check config, database, channel, active skill, installed skills, and LLM mode.
 - `npm run config:validate`: validate local JSON config shape.
 - `npm run schedule:list`: show scheduler events and cron expressions.
 - `npm run channel:test`: send a test message through the selected channel with console fallback.
@@ -31,8 +31,10 @@ Without WeChat configuration, replies go to console.
 - `npm run db:counts`: print SQLite table counts.
 - `npm run db:summary`: print a compact SQLite data summary.
 - `npm run db:backup`: copy the active SQLite DB into `backups/`.
+- `npm run db:export`: export records to JSON in `exports/`.
 - `npm run db:reset -- --yes`: reset the active SQLite DB.
-- `npm run skill:list`: list skills.
+- `npm run skill:list`: list skill IDs.
+- `npm run skill:info`: show skill metadata.
 - `npm run skill:use -- gentle-sister`: switch persona skill.
 
 ## Runtime Model
@@ -43,6 +45,7 @@ Without WeChat configuration, replies go to console.
 - LLM and food vision are optional.
 - Console fallback always works.
 - Skills affect tone and scene rendering, not persistence or scheduling.
+- Each skill owns `SKILL.md` plus optional `skill.json` metadata.
 
 ## Test Isolation
 
@@ -52,7 +55,7 @@ Without WeChat configuration, replies go to console.
 
 ```text
 config/       Example and local JSON configs
-skills/       Persona skills, each with SKILL.md
+skills/       Persona skills, each with SKILL.md and skill.json
 src/core/     CLI orchestration, intent routing, skill rendering
 src/services/ Business logic for weight, meals, workouts, reminders, summaries
 src/channels/ Console and WeChat adapters
@@ -64,5 +67,5 @@ tests/        Smoke test entrypoints
 
 ## Sharing This Project
 
-Share the repository without `config/*.json`, `data/*.db`, `tmp/*.db`, `logs/`, `backups/`, or `.env`. New users run `npm run setup` to generate their own local configs.
+Share the repository without `config/*.json`, `data/*.db`, `tmp/*.db`, `logs/`, `backups/`, `exports/`, or `.env`. New users run `npm run setup` to generate their own local configs.
 

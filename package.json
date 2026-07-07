@@ -20,7 +20,9 @@
     "channel:test": "node src/index.js channel test",
     "db:summary": "node src/index.js db summary",
     "db:backup": "node src/index.js db backup",
-    "db:reset": "node src/index.js db reset"
+    "db:reset": "node src/index.js db reset",
+    "db:export": "node src/index.js db export",
+    "skill:info": "node src/index.js skill info"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

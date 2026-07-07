@@ -9,6 +9,7 @@ const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
 const reminders = require('../services/reminder-service');
 const summary = require('../services/summary-service');
+const exporter = require('../services/export-service');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 
@@ -47,6 +48,7 @@ function doctor({ json = false } = {}) {
   if (config) {
     checks.push({ name: 'channel', ok: true, detail: config.channels.default || 'console' });
     checks.push({ name: 'active_skill', ok: true, detail: config.persona.active_skill });
+    checks.push({ name: 'skills', ok: true, detail: `${skills.listSkills().length} installed` });
     checks.push({ name: 'llm', ok: true, detail: config.llm.enabled ? 'enabled' : 'disabled' });
   }
 
@@ -72,6 +74,10 @@ function backupDatabase() {
 
 function resetDatabase({ confirmed = false } = {}) {
   return `Database reset: ${resetDb({ confirmed })}`;
+}
+
+function exportDatabase() {
+  return JSON.stringify(exporter.exportData(), null, 2);
 }
 
 async function testChannel() {
@@ -110,5 +116,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
 
