@@ -1,0 +1,12 @@
+{
+  "default": "console",
+  "console": {
+    "enabled": true
+  },
+  "wechat": {
+    "enabled": false,
+    "send_command": "",
+    "inbox_dir": "",
+    "adapter_notes": "Replace src/channels/wechat.js or set send_command."
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "main_goal": "fat_loss_and_fitness",
+  "current_weight_kg": null,
+  "target_weight_kg": null,
+  "nutrition_targets": {
+    "calories": 2150,
+    "protein_g": 170
+  },
+  "feeding_window": {
+    "enabled": true,
+    "start": "12:00",
+    "end": "20:00"
+  },
+  "training": {
+    "days": [
+      "Monday",
+      "Wednesday",
+      "Friday"
+    ],
+    "default_start_time": "18:30",
+    "weekly_plan": {
+      "Monday": "Upper A",
+      "Wednesday": "Lower",
+      "Friday": "Upper B"
+    },
+    "workouts": {
+      "Upper A": [
+        {
+          "name": "Dumbbell bench press",
+          "target": "8-12 x 3"
+        },
+        {
+          "name": "Lat pulldown",
+          "target": "8-12 x 3"
+        },
+        {
+          "name": "Row",
+          "target": "10-12 x 3"
+        },
+        {
+          "name": "Shoulder press",
+          "target": "8-12 x 3"
+        },
+        {
+          "name": "Incline walk",
+          "target": "20 min"
+        }
+      ],
+      "Lower": [
+        {
+          "name": "Squat",
+          "target": "6-10 x 3"
+        },
+        {
+          "name": "Leg press",
+          "target": "10-12 x 3"
+        },
+        {
+          "name": "Romanian deadlift",
+          "target": "8-10 x 3"
+        },
+        {
+          "name": "Core",
+          "target": "10 min"
+        }
+      ],
+      "Upper B": [
+        {
+          "name": "Incline dumbbell press",
+          "target": "8-12 x 3"
+        },
+        {
+          "name": "Lat pulldown",
+          "target": "8-12 x 3"
+        },
+        {
+          "name": "Machine row",
+          "target": "10-12 x 3"
+        },
+        {
+          "name": "Arm work",
+          "target": "10-15 x 3"
+        },
+        {
+          "name": "Incline walk",
+          "target": "20 min"
+        }
+      ]
+    }
+  }
+}

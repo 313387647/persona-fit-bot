@@ -1,0 +1,31 @@
+{
+  "reminders": [
+    {
+      "event_type": "morning_checkin",
+      "time": "07:30",
+      "enabled": true
+    },
+    {
+      "event_type": "lunch",
+      "time": "12:00",
+      "enabled": true
+    },
+    {
+      "event_type": "pre_workout",
+      "time": "17:30",
+      "enabled": true,
+      "training_day_only": true
+    },
+    {
+      "event_type": "training_card",
+      "time": "18:20",
+      "enabled": true,
+      "training_day_only": true
+    },
+    {
+      "event_type": "evening_summary",
+      "time": "21:50",
+      "enabled": true
+    }
+  ]
+}

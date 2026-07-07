@@ -1,0 +1,12 @@
+{
+  "enabled": false,
+  "provider": "",
+  "base_url": "",
+  "api_key_env": "LLM_API_KEY",
+  "model": "",
+  "food_vision": {
+    "enabled": false,
+    "provider": "",
+    "api_key_env": "FOOD_VISION_API_KEY"
+  }
+}
