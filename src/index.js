@@ -24,8 +24,10 @@ async function main() {
     console.log(JSON.stringify(listSchedules(), null, 2));
   } else if (cmd === 'db' && args[0] === 'counts') console.log(app.counts());
   else if (cmd === 'db' && args[0] === 'summary') console.log(app.databaseSummary());
+  else if (cmd === 'db' && args[0] === 'backup') console.log(app.backupDatabase());
+  else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/use/show, config validate, channel test, schedule list, db counts/summary');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/use/show, config validate, channel test, schedule list, db counts/summary/backup/reset');
     process.exitCode = cmd ? 1 : 0;
   }
 }

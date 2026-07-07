@@ -13,3 +13,5 @@ config/persona.json
 config/channels.json
 config/llm.json
 
+tmp/
+backups/

@@ -5,6 +5,7 @@ const { rootPath, ensureDir } = require('../utils/paths');
 const { readConfig } = require('../utils/config');
 
 function dbPath() {
+  if (process.env.PERSONA_FIT_DB_PATH) return path.resolve(rootPath(), process.env.PERSONA_FIT_DB_PATH);
   const appConfig = readConfig('app', { optional: true });
   return rootPath(appConfig?.database_path || 'data/persona-fit-bot.db');
 }
@@ -38,5 +39,25 @@ function tableCounts() {
   });
 }
 
-module.exports = { dbPath, openDb, initDb, withDb, tableCounts };
+function backupDb() {
+  const source = dbPath();
+  if (!fs.existsSync(source)) throw new Error('Database not initialized. Run npm run init-db.');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
+  const target = rootPath('backups', `persona-fit-bot-${stamp}.db`);
+  ensureDir(path.dirname(target));
+  fs.copyFileSync(source, target);
+  return target;
+}
+
+function resetDb({ confirmed = false } = {}) {
+  if (!confirmed) throw new Error('Refusing to reset database without --yes.');
+  const file = dbPath();
+  for (const suffix of ['', '-shm', '-wal', '-journal']) {
+    const target = `${file}${suffix}`;
+    if (fs.existsSync(target)) fs.unlinkSync(target);
+  }
+  return initDb();
+}
+
+module.exports = { dbPath, openDb, initDb, withDb, tableCounts, backupDb, resetDb };
 

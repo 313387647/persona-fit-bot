@@ -27,9 +27,11 @@ Without WeChat configuration, replies go to console.
 - `npm run init-db`: initialize SQLite.
 - `npm run test:message`: test weight, meal, and workout messages.
 - `npm run test:reminder`: test reminder rendering.
-- `npm run test:smoke`: run the full local smoke test.
+- `npm run test:smoke`: run the full local smoke test against `tmp/smoke-test.db`.
 - `npm run db:counts`: print SQLite table counts.
 - `npm run db:summary`: print a compact SQLite data summary.
+- `npm run db:backup`: copy the active SQLite DB into `backups/`.
+- `npm run db:reset -- --yes`: reset the active SQLite DB.
 - `npm run skill:list`: list skills.
 - `npm run skill:use -- gentle-sister`: switch persona skill.
 
@@ -41,6 +43,10 @@ Without WeChat configuration, replies go to console.
 - LLM and food vision are optional.
 - Console fallback always works.
 - Skills affect tone and scene rendering, not persistence or scheduling.
+
+## Test Isolation
+
+`npm run test:smoke` sets `PERSONA_FIT_DB_PATH=tmp/smoke-test.db`, so smoke tests do not pollute the user's real database.
 
 ## Project Layout
 
@@ -58,5 +64,5 @@ tests/        Smoke test entrypoints
 
 ## Sharing This Project
 
-Share the repository without `config/*.json`, `data/*.db`, `logs/`, or `.env`. New users run `npm run setup` to generate their own local configs.
+Share the repository without `config/*.json`, `data/*.db`, `tmp/*.db`, `logs/`, `backups/`, or `.env`. New users run `npm run setup` to generate their own local configs.
 

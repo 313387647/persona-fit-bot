@@ -1,7 +1,7 @@
 const { logicalDate } = require('../utils/date');
 const { loadConfig, setupConfig, configStatus } = require('../utils/config');
 const { validateConfig } = require('../utils/validators');
-const { initDb, dbPath, withDb, tableCounts } = require('../db/db');
+const { initDb, dbPath, withDb, tableCounts, backupDb, resetDb } = require('../db/db');
 const { route } = require('./intent-router');
 const { render } = require('./response-renderer');
 const weight = require('../services/weight-service');
@@ -66,6 +66,14 @@ function databaseSummary() {
   return JSON.stringify(summary.databaseSummary(), null, 2);
 }
 
+function backupDatabase() {
+  return `Database backed up: ${backupDb()}`;
+}
+
+function resetDatabase({ confirmed = false } = {}) {
+  return `Database reset: ${resetDb({ confirmed })}`;
+}
+
 async function testChannel() {
   const config = loadConfig();
   return JSON.stringify(channel.test(config), null, 2);
@@ -102,5 +110,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, testChannel, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
 

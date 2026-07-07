@@ -1,14 +1,18 @@
 const { execFileSync } = require('child_process');
+const path = require('path');
+
+const testDb = path.join('tmp', 'smoke-test.db');
+process.env.PERSONA_FIT_DB_PATH = testDb;
 
 function run(cmd) {
-  const output = execFileSync(cmd, { shell: true, encoding: 'utf8' }).trim();
+  const output = execFileSync(cmd, { shell: true, encoding: 'utf8', env: process.env }).trim();
   console.log(`$ ${cmd}`);
   if (output) console.log(output);
   return output;
 }
 
 run('npm run setup');
-run('npm run init-db');
+run('node src/index.js db reset --yes');
 run('npm run config:validate');
 run('npm run doctor');
 run('npm run schedule:list');
