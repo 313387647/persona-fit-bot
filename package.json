@@ -18,6 +18,7 @@
     "config:validate": "node src/index.js config validate",
     "schedule:list": "node src/index.js schedule list",
     "channel:test": "node src/index.js channel test",
+    "channel:status": "node src/index.js channel status",
     "db:summary": "node src/index.js db summary",
     "db:backup": "node src/index.js db backup",
     "db:reset": "node src/index.js db reset",

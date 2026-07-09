@@ -47,7 +47,8 @@ function doctor({ json = false } = {}) {
   }
 
   if (config) {
-    checks.push({ name: 'channel', ok: true, detail: config.channels.default || 'console' });
+    const channelInfo = channel.status(config);
+    checks.push({ name: 'channel', ok: channelInfo.selected_status.ok || channelInfo.console_available, detail: `${channelInfo.selected}${channelInfo.selected_status.ok ? '' : ' -> console fallback'}` });
     checks.push({ name: 'active_skill', ok: true, detail: config.persona.active_skill });
     checks.push({ name: 'skills', ok: true, detail: `${skills.listSkills().length} installed` });
     checks.push({ name: 'llm', ok: true, detail: config.llm.enabled ? 'enabled' : 'disabled' });
@@ -94,6 +95,11 @@ async function testChannel() {
   return JSON.stringify(channel.test(config), null, 2);
 }
 
+function channelStatus() {
+  const config = loadConfig();
+  return JSON.stringify(channel.status(config), null, 2);
+}
+
 async function handleMessage(text) {
   const config = loadConfig();
   const date = logicalDate();
@@ -125,5 +131,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, handleMessage, handleReminder, skills, dbPath };
 

@@ -5,8 +5,13 @@
   },
   "wechat": {
     "enabled": false,
-    "send_command": "",
+    "command": "",
+    "args": [
+      "{{message}}"
+    ],
+    "timeout_ms": 10000,
     "inbox_dir": "",
-    "adapter_notes": "Replace src/channels/wechat.js or set send_command."
+    "status_command": "",
+    "adapter_notes": "Set command/args for Clawbot, wechat-acp, or a wrapper script. The {{message}} placeholder is replaced with final reply text. Legacy send_command still works but command/args is preferred."
   }
 }

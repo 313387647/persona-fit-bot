@@ -12,6 +12,12 @@ function validateConfig(config) {
   if (!config.app?.database_path) issues.push('app.database_path is required');
   if (!config.channels?.default) issues.push('channels.default is required');
   if (!config.channels?.console?.enabled && config.channels?.default === 'console') issues.push('console channel is default but disabled');
+  if (config.channels?.default === 'wechat') {
+    const wechat = config.channels?.wechat || {};
+    if (!wechat.enabled) issues.push('wechat channel is default but disabled');
+    if (!wechat.command && !wechat.send_command) issues.push('wechat channel is default but command is not configured');
+    if (wechat.args && !Array.isArray(wechat.args)) issues.push('channels.wechat.args must be an array');
+  }
   if (!config.persona?.active_skill) issues.push('persona.active_skill is required');
   if (!isObject(config['fitness.goal']?.nutrition_targets)) issues.push('fitness.goal.nutrition_targets is required');
   if (!Array.isArray(config.schedule?.reminders)) issues.push('schedule.reminders must be an array');
