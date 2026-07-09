@@ -24,6 +24,8 @@ Without WeChat configuration, replies go to console.
 - `npm run schedule:list`: show scheduler events and cron expressions.
 - `npm run channel:test`: send a test message through the selected channel with console fallback.
 - `npm run start`: start resident Node scheduler from `config/schedule.json`.
+- `npm run macos:install-agent`: install a macOS LaunchAgent that keeps `npm run start` running after login.
+- `npm run macos:uninstall-agent`: remove the macOS LaunchAgent.
 - `npm run init-db`: initialize SQLite.
 - `npm run test:message`: test weight, meal, and workout messages.
 - `npm run test:reminder`: test reminder rendering.

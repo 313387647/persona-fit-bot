@@ -24,7 +24,9 @@
     "db:export": "node src/index.js db export",
     "skill:info": "node src/index.js skill info",
     "db:import": "node src/index.js db import",
-    "migrate:gym": "node src/index.js migrate gym"
+    "migrate:gym": "node src/index.js migrate gym",
+    "macos:install-agent": "bash scripts/install-launchagent.sh",
+    "macos:uninstall-agent": "bash scripts/uninstall-launchagent.sh"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
