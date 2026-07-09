@@ -34,6 +34,8 @@ Without WeChat configuration, replies go to console.
 - `npm run db:export`: export records to JSON in `exports/`.
 - `node src/index.js db import <export.json>`: preview an import.
 - `node src/index.js db import <export.json> --yes`: replace current records with an export.
+- `node src/index.js migrate gym --source <gym_coach.db>`: preview migration from a legacy GYM SQLite database.
+- `node src/index.js migrate gym --source <gym_coach.db> --yes`: append migrated GYM records to the active database. See `docs/migration-gym.md`.
 - `npm run db:reset -- --yes`: reset the active SQLite DB.
 - `npm run skill:list`: list skill IDs.
 - `npm run skill:info`: show skill metadata.

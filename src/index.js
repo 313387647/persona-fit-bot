@@ -3,6 +3,11 @@ require('dotenv').config();
 process.env.TZ = process.env.TZ || 'Asia/Shanghai';
 const app = require('./core/app');
 
+function valueAfter(args, flag) {
+  const index = args.indexOf(flag);
+  return index >= 0 ? args[index + 1] : null;
+}
+
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'setup') console.log(await app.setup());
@@ -29,8 +34,9 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'export') console.log(app.exportDatabase());
   else if (cmd === 'db' && args[0] === 'import') console.log(app.importDatabase(args[1], { confirmed: args.includes('--yes') }));
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
+  else if (cmd === 'migrate' && args[0] === 'gym') console.log(app.migrateGym(valueAfter(args, '--source'), { confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test, schedule list, db counts/summary/backup/export/import/reset');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
     process.exitCode = cmd ? 1 : 0;
   }
 }

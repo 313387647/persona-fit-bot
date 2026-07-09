@@ -10,6 +10,7 @@ const workouts = require('../services/workout-service');
 const reminders = require('../services/reminder-service');
 const summary = require('../services/summary-service');
 const exporter = require('../services/export-service');
+const gymMigration = require('../services/gym-migration-service');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 
@@ -84,6 +85,10 @@ function importDatabase(file, { confirmed = false } = {}) {
   return JSON.stringify(exporter.importData(file, { confirmed }), null, 2);
 }
 
+function migrateGym(source, { confirmed = false } = {}) {
+  return JSON.stringify(gymMigration.migrateGym(source, { confirmed }), null, 2);
+}
+
 async function testChannel() {
   const config = loadConfig();
   return JSON.stringify(channel.test(config), null, 2);
@@ -120,5 +125,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, testChannel, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, handleMessage, handleReminder, skills, dbPath };
 

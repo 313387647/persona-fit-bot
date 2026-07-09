@@ -1,5 +1,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const Database = require('better-sqlite3');
 
 const testDb = path.join('tmp', 'smoke-test.db');
 process.env.PERSONA_FIT_DB_PATH = testDb;
@@ -44,4 +46,32 @@ run(`node src/index.js db import "${exported.file}"`);
 run(`node src/index.js db import "${exported.file}" --yes`);
 const restoredCounts = parseJsonAfterNpm(run('npm run db:counts'));
 if (restoredCounts.weight_logs !== 1 || restoredCounts.meals !== 1 || restoredCounts.workouts !== 1) throw new Error(`Import failed: ${JSON.stringify(restoredCounts)}`);
+
+function createLegacyGymFixture(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file)) fs.unlinkSync(file);
+  const db = new Database(file);
+  db.exec(`
+    CREATE TABLE weight_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, logical_date TEXT UNIQUE, weight_kg REAL, recorded_at TEXT);
+    CREATE TABLE meals (id INTEGER PRIMARY KEY AUTOINCREMENT, logical_date TEXT, meal_type TEXT, item_name TEXT, amount TEXT, calories REAL, protein_g REAL, carbs_g REAL, fat_g REAL, recorded_at TEXT);
+    CREATE TABLE workouts (id INTEGER PRIMARY KEY AUTOINCREMENT, logical_date TEXT, workout_type TEXT, workout_name TEXT, total_duration_min INTEGER, rpe_score INTEGER, grade TEXT, notes TEXT, recorded_at TEXT);
+    CREATE TABLE exercise_sets (id INTEGER PRIMARY KEY AUTOINCREMENT, workout_id INTEGER, exercise_name TEXT, set_number INTEGER, reps INTEGER, weight_kg REAL, notes TEXT);
+  `);
+  db.prepare('INSERT INTO weight_logs(logical_date, weight_kg, recorded_at) VALUES (?, ?, ?)').run('2026-07-01', 98.2, null);
+  db.prepare('INSERT INTO meals(logical_date, meal_type, item_name, amount, calories, protein_g, carbs_g, fat_g, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run('2026-07-01', 'lunch', 'chicken rice', '1 bowl', 650, 42, 76, 18, null);
+  db.prepare('INSERT INTO meals(logical_date, meal_type, item_name, amount, calories, protein_g, carbs_g, fat_g, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run('2026-07-01', 'lunch', 'latte', '1 cup', 140, 8, 14, 5, null);
+  const workout = db.prepare('INSERT INTO workouts(logical_date, workout_type, workout_name, total_duration_min, rpe_score, grade, notes, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run('2026-07-01', 'Upper A', 'Upper A', 65, 8, 'A', 'solid day', null);
+  db.prepare('INSERT INTO exercise_sets(workout_id, exercise_name, set_number, reps, weight_kg, notes) VALUES (?, ?, ?, ?, ?, ?)').run(workout.lastInsertRowid, 'bench press', 1, 10, 22.5, null);
+  db.close();
+}
+
+const legacyGymDb = path.join('tmp', 'legacy-gym-fixture.db');
+createLegacyGymFixture(legacyGymDb);
+run('node src/index.js db reset --yes');
+const preview = JSON.parse(run(`node src/index.js migrate gym --source "${legacyGymDb}"`));
+if (!preview.preview || preview.weights !== 1 || preview.meal_groups !== 1 || preview.meal_items !== 2 || preview.workouts !== 1 || preview.exercise_sets !== 1) throw new Error(`GYM preview failed: ${JSON.stringify(preview)}`);
+const migrated = JSON.parse(run(`node src/index.js migrate gym --source "${legacyGymDb}" --yes`));
+if (!migrated.imported || migrated.weights !== 1 || migrated.meals !== 1 || migrated.meal_items !== 2 || migrated.workouts !== 1 || migrated.exercise_sets !== 1) throw new Error(`GYM migration failed: ${JSON.stringify(migrated)}`);
+const migratedCounts = parseJsonAfterNpm(run('npm run db:counts'));
+if (migratedCounts.weight_logs !== 1 || migratedCounts.meals !== 1 || migratedCounts.meal_items !== 2 || migratedCounts.workouts !== 1 || migratedCounts.exercise_sets !== 1) throw new Error(`GYM migrated counts failed: ${JSON.stringify(migratedCounts)}`);
 
