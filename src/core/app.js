@@ -100,6 +100,14 @@ function channelStatus() {
   return JSON.stringify(channel.status(config), null, 2);
 }
 
+function validateSkills() {
+  return JSON.stringify(skills.validateSkills(), null, 2);
+}
+
+function createSkill(name, options = {}) {
+  return JSON.stringify(skills.createSkill(name, options), null, 2);
+}
+
 async function handleMessage(text) {
   const config = loadConfig();
   const date = logicalDate();
@@ -131,5 +139,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleMessage, handleReminder, skills, dbPath };
 

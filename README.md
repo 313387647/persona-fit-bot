@@ -42,6 +42,8 @@ Without WeChat configuration, replies go to console.
 - `npm run db:reset -- --yes`: reset the active SQLite DB.
 - `npm run skill:list`: list skill IDs.
 - `npm run skill:info`: show skill metadata.
+- `npm run skill:validate`: validate every installed skill.
+- `npm run skill:create -- calm-coach --title "Calm Coach"`: scaffold a new skill.
 - `npm run skill:use -- gentle-sister`: switch persona skill.
 
 ## Runtime Model

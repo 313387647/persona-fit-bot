@@ -35,6 +35,13 @@ const adapterResult = wechat.send('hello adapter', { enabled: true, command: pro
 if (!adapterResult.ok || fs.readFileSync(adapterOut, 'utf8') !== 'hello adapter') throw new Error(`Wechat command adapter failed: ${JSON.stringify(adapterResult)}`);
 run('node src/index.js skill list');
 run('node src/index.js skill info');
+run('npm run skill:validate');
+const smokeSkillDir = path.join('skills', 'smoke-coach');
+if (fs.existsSync(smokeSkillDir)) fs.rmSync(smokeSkillDir, { recursive: true, force: true });
+run('node src/index.js skill create smoke-coach --title "Smoke Coach" --label Coach --tone calm --language en');
+const skillValidation = parseJsonAfterNpm(run('npm run skill:validate'));
+if (!skillValidation.find(skill => skill.name === 'smoke-coach' && skill.ok)) throw new Error(`Created skill failed validation: ${JSON.stringify(skillValidation)}`);
+fs.rmSync(smokeSkillDir, { recursive: true, force: true });
 run('node src/index.js skill use catgirl-fitness');
 assertIncludes(run('node src/index.js message "97.8"'), '97.8kg');
 assertIncludes(run('node src/index.js message "lunch chicken rice and latte"'), '950 kcal');

@@ -1,22 +1,65 @@
 # Skill Authoring
 
-A skill is a folder under `skills/` with a `SKILL.md` file.
+A skill is a folder under `skills/` with two files:
 
-Skills describe voice, tone, and scene policies. They must not own database writes, scheduling, or channel logic.
+- `SKILL.md`: human-readable voice, tone, and scene policy.
+- `skill.json`: machine-readable metadata used by the renderer.
 
-Current built-in skills:
+Skills describe presentation only. They must not own database writes, scheduling, channel delivery, or business rules.
+
+## Built-In Skills
 
 - `catgirl-fitness`
 - `ceo-coach`
 - `gentle-sister`
 
-Use:
+## Commands
 
 ```bash
 npm run skill:list
+npm run skill:info
+npm run skill:validate
 npm run skill:use -- ceo-coach
 node src/index.js skill show ceo-coach
 ```
 
-The current implementation maps built-in skills to tone profiles in `src/core/skill-manager.js`. A future version can make this fully declarative with per-skill metadata.
+Create a new skill:
 
+```bash
+npm run skill:create -- calm-coach --title "Calm Coach" --label "Coach" --tone calm --language en
+npm run skill:validate
+npm run skill:use -- calm-coach
+```
+
+Skill names must be kebab-case: lowercase letters, numbers, and dashes only.
+
+## skill.json
+
+```json
+{
+  "id": "calm-coach",
+  "title": "Calm Coach",
+  "description": "Quiet, practical accountability coach.",
+  "language": "en",
+  "label": "Coach",
+  "tone": "calm",
+  "max_reply_chars": 500,
+  "scenes": [
+    "weight_logged",
+    "meal_logged",
+    "workout_logged",
+    "chat"
+  ]
+}
+```
+
+Required scenes:
+
+- `weight_logged`
+- `meal_logged`
+- `workout_logged`
+- `chat`
+
+## Boundaries
+
+A skill can say how replies should feel. It should not say how to write SQLite records, parse reminders, call WeChat, or analyze food images. Those belong in `src/services`, `src/core`, `src/channels`, and `src/llm`.

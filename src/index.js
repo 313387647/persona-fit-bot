@@ -8,6 +8,18 @@ function valueAfter(args, flag) {
   return index >= 0 ? args[index + 1] : null;
 }
 
+function skillCreateOptions(args) {
+  return {
+    title: valueAfter(args, '--title'),
+    description: valueAfter(args, '--description'),
+    language: valueAfter(args, '--language'),
+    label: valueAfter(args, '--label'),
+    tone: valueAfter(args, '--tone'),
+    maxReplyChars: valueAfter(args, '--max-reply-chars'),
+    force: args.includes('--force')
+  };
+}
+
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'setup') console.log(await app.setup());
@@ -23,6 +35,8 @@ async function main() {
   else if (cmd === 'skill' && args[0] === 'info') console.log(JSON.stringify(app.skills.listSkillInfo(), null, 2));
   else if (cmd === 'skill' && args[0] === 'use') console.log(`Active skill: ${app.skills.useSkill(args[1] || 'catgirl-fitness')}`);
   else if (cmd === 'skill' && args[0] === 'show') console.log(app.skills.readSkill(args[1] || 'catgirl-fitness'));
+  else if (cmd === 'skill' && args[0] === 'validate') console.log(app.validateSkills());
+  else if (cmd === 'skill' && args[0] === 'create') console.log(app.createSkill(args[1], skillCreateOptions(args.slice(2))));
   else if (cmd === 'config' && args[0] === 'validate') console.log(app.validate());
   else if (cmd === 'channel' && args[0] === 'test') console.log(await app.testChannel());
   else if (cmd === 'channel' && args[0] === 'status') console.log(app.channelStatus());
@@ -37,7 +51,7 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else if (cmd === 'migrate' && args[0] === 'gym') console.log(app.migrateGym(valueAfter(args, '--source'), { confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show, config validate, channel test/status, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
+    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
     process.exitCode = cmd ? 1 : 0;
   }
 }

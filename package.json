@@ -24,6 +24,8 @@
     "db:reset": "node src/index.js db reset",
     "db:export": "node src/index.js db export",
     "skill:info": "node src/index.js skill info",
+    "skill:validate": "node src/index.js skill validate",
+    "skill:create": "node src/index.js skill create",
     "db:import": "node src/index.js db import",
     "migrate:gym": "node src/index.js migrate gym",
     "macos:install-agent": "bash scripts/install-launchagent.sh",
