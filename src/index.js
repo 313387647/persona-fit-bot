@@ -1,11 +1,25 @@
 #!/usr/bin/env node
 require('dotenv').config();
 process.env.TZ = process.env.TZ || 'Asia/Shanghai';
+const fs = require('fs');
 const app = require('./core/app');
 
 function valueAfter(args, flag) {
   const index = args.indexOf(flag);
   return index >= 0 ? args[index + 1] : null;
+}
+
+function incomingPayload(args) {
+  const json = valueAfter(args, '--json');
+  if (json) return json;
+  const file = valueAfter(args, '--file');
+  if (file) return fs.readFileSync(file, 'utf8');
+  const remaining = args.filter((arg, index) => {
+    const prev = args[index - 1];
+    return !arg.startsWith('--') && prev !== '--json' && prev !== '--file';
+  });
+  if (remaining.length) return remaining.join(' ');
+  return fs.readFileSync(0, 'utf8');
 }
 
 function skillCreateOptions(args) {
@@ -30,6 +44,7 @@ async function main() {
     startScheduler();
     await new Promise(() => {});
   } else if (cmd === 'message') await app.handleMessage(args.join(' '));
+  else if (cmd === 'incoming') console.log(JSON.stringify(await app.handleIncoming(incomingPayload(args)), null, 2));
   else if (cmd === 'reminder') await app.handleReminder(args[0], args.includes('--force'));
   else if (cmd === 'skill' && args[0] === 'list') console.log(app.skills.listSkills().join('\n'));
   else if (cmd === 'skill' && args[0] === 'info') console.log(JSON.stringify(app.skills.listSkillInfo(), null, 2));
@@ -51,7 +66,7 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else if (cmd === 'migrate' && args[0] === 'gym') console.log(app.migrateGym(valueAfter(args, '--source'), { confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
+    console.log('Commands: setup, doctor, start, init-db, message, incoming, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
     process.exitCode = cmd ? 1 : 0;
   }
 }

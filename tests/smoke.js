@@ -43,13 +43,16 @@ const skillValidation = parseJsonAfterNpm(run('npm run skill:validate'));
 if (!skillValidation.find(skill => skill.name === 'smoke-coach' && skill.ok)) throw new Error(`Created skill failed validation: ${JSON.stringify(skillValidation)}`);
 fs.rmSync(smokeSkillDir, { recursive: true, force: true });
 run('node src/index.js skill use catgirl-fitness');
+assertIncludes(run('node src/index.js incoming "97.8"'), '97.8kg');
+assertIncludes(run("node scripts/wechat-incoming.js --payload '{\"content\":\"lunch chicken rice and latte\"}'"), '950 kcal');
+assertIncludes(run("node src/index.js incoming --json '{\"type\":\"image\",\"image_path\":\"/tmp/meal.jpg\",\"text\":\"lunch\"}'"), '图片识别还没有配置');
 assertIncludes(run('node src/index.js message "97.8"'), '97.8kg');
 assertIncludes(run('node src/index.js message "lunch chicken rice and latte"'), '950 kcal');
 assertIncludes(run('node src/index.js message "workout done bench 22.5 10 9 8 rpe 8"'), 'RPE 8');
 run('node src/index.js reminder morning_checkin --force');
 run('node src/index.js reminder training_card --force');
 const counts = parseJsonAfterNpm(run('npm run db:counts'));
-if (counts.weight_logs !== 1 || counts.meals !== 1 || counts.workouts !== 1) throw new Error(`Unexpected smoke counts: ${JSON.stringify(counts)}`);
+if (counts.weight_logs !== 2 || counts.meals !== 2 || counts.workouts !== 1) throw new Error(`Unexpected smoke counts: ${JSON.stringify(counts)}`);
 run('npm run db:summary');
 const exported = parseJsonAfterNpm(run('npm run db:export'));
 run('node src/index.js db reset --yes');
@@ -58,7 +61,7 @@ if (emptyCounts.weight_logs !== 0 || emptyCounts.meals !== 0 || emptyCounts.work
 run(`node src/index.js db import "${exported.file}"`);
 run(`node src/index.js db import "${exported.file}" --yes`);
 const restoredCounts = parseJsonAfterNpm(run('npm run db:counts'));
-if (restoredCounts.weight_logs !== 1 || restoredCounts.meals !== 1 || restoredCounts.workouts !== 1) throw new Error(`Import failed: ${JSON.stringify(restoredCounts)}`);
+if (restoredCounts.weight_logs !== 2 || restoredCounts.meals !== 2 || restoredCounts.workouts !== 1) throw new Error(`Import failed: ${JSON.stringify(restoredCounts)}`);
 
 function createLegacyGymFixture(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

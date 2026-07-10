@@ -54,6 +54,8 @@ Preferred config shape:
 
 The legacy `send_command` string remains supported for simple cases, but `command` plus `args` is safer for paths and messages containing spaces.
 
+For a local smoke-style outgoing wrapper, you can point to `scripts/send-stdout.js`; it writes the final message to stdout and is useful when testing a WeChat command bridge.
+
 ## Diagnostics
 
 ```bash
@@ -65,10 +67,22 @@ npm run channel:test
 
 ## Incoming Messages
 
-A production WeChat integration should call:
+A production WeChat integration should call the generic incoming entrypoint:
 
 ```bash
-node src/index.js message "user text"
+node src/index.js incoming "user text"
+node src/index.js incoming --json '{"source":"wechat","type":"text","text":"97.8"}'
+node src/index.js incoming --file payload.json
 ```
 
-or invoke the same core app entrypoint from a wrapper. The channel adapter must stay transport-only.
+For command-style robot hooks, use the wrapper script:
+
+```bash
+node scripts/wechat-incoming.js --text "97.8"
+node scripts/wechat-incoming.js --payload '{"content":"lunch chicken rice and latte"}'
+node scripts/wechat-incoming.js --image-path /absolute/path/to/photo.jpg --text "lunch"
+```
+
+The wrapper accepts common Clawbot/wechat-acp-ish keys like `text`, `content`, `message`, `msg`, `image_path`, and `imagePath`. It normalizes them before handing off to the core app.
+
+The channel adapter must stay transport-only. Incoming wrappers should only translate transport payloads into core payloads.

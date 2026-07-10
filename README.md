@@ -29,6 +29,7 @@ Without WeChat configuration, replies go to console.
 - `npm run macos:uninstall-agent`: remove the macOS LaunchAgent.
 - `npm run init-db`: initialize SQLite.
 - `npm run test:message`: test weight, meal, and workout messages.
+- `npm run test:incoming`: test generic incoming-message wrappers.
 - `npm run test:reminder`: test reminder rendering.
 - `npm run test:smoke`: run the full local smoke test against `tmp/smoke-test.db`.
 - `npm run db:counts`: print SQLite table counts.

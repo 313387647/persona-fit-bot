@@ -4,6 +4,7 @@ const { validateConfig } = require('../utils/validators');
 const { initDb, dbPath, withDb, tableCounts, backupDb, resetDb } = require('../db/db');
 const { route } = require('./intent-router');
 const { render } = require('./response-renderer');
+const { normalizeIncomingPayload } = require('./incoming');
 const weight = require('../services/weight-service');
 const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
@@ -108,6 +109,27 @@ function createSkill(name, options = {}) {
   return JSON.stringify(skills.createSkill(name, options), null, 2);
 }
 
+
+async function handleIncoming(input) {
+  const payload = normalizeIncomingPayload(input);
+  if (payload.type === 'reminder') {
+    const reply = await handleReminder(payload.event, false);
+    return { reply, actions: [{ type: 'reminder', event: payload.event }], payload };
+  }
+  if (payload.type === 'image') {
+    const reply = '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
+    const config = loadConfig();
+    withDb(db => db.prepare(`
+      INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
+      VALUES (?, ?, ?, ?, ?)
+    `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: 'vision_not_configured' })));
+    channel.send(reply, config);
+    return { reply, actions: [{ type: 'image_received', status: 'vision_not_configured' }], payload };
+  }
+  const reply = await handleMessage(payload.text || '');
+  return { reply, actions: [{ type: 'message_handled' }], payload };
+}
+
 async function handleMessage(text) {
   const config = loadConfig();
   const date = logicalDate();
@@ -139,5 +161,5 @@ async function handleReminder(eventType, force = false) {
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleMessage, handleReminder, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, skills, dbPath };
 
