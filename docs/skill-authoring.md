@@ -78,4 +78,4 @@ A skill can say how replies should feel. It should not say how to write SQLite r
 }
 ```
 
-The current renderer provides facts such as `weightKg`, `weightTrend`, `calories`, `protein`, `dailyCalories`, `calorieTarget`, `proteinStatus`, `rpe`, and `recoveryNudge`. Templates never write data or make calculations. `npm run skill:validate` checks that every configured variant is a non-empty array of strings.
+The current renderer provides facts such as `weightKg`, `weightTrend`, `calories`, `protein`, `dailyCalories`, `calorieTarget`, `proteinStatus`, `rpe`, `recoveryNudge`, and `workoutCard`. Templates never write data or make calculations. `npm run skill:validate` checks that every configured variant is a non-empty array of strings.

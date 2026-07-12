@@ -167,9 +167,11 @@ async function handleMessage(text, { channelContext = null } = {}) {
   } else if (intent.type === 'workout_done') {
     reply = render('workout_logged', workouts.logWorkout({ date, workoutType: null, exercises: intent.exercises, rpe: intent.rpe, notes: text }), config);
   } else if (intent.type === 'ask_plan') {
-    reply = workouts.workoutCard(config, date, true);
+    reply = render('training_card', { workoutCard: workouts.workoutCard(config, date, true) }, config);
+  } else if (['user_lazy', 'user_anxious', 'casual_greeting', 'chat'].includes(intent.type)) {
+    reply = render(intent.type, { text }, config);
   } else {
-    reply = render('chat', {}, config);
+    reply = render('chat', { text }, config);
   }
   withDb(db => db.prepare(`
     INSERT INTO chat_events(direction, event_type, text, parsed_intent)

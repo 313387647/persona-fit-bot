@@ -27,9 +27,12 @@ assert(skillValidation.includes('"catgirl-fitness"') && skillValidation.includes
 const weight = run('node src/index.js message "97.8"');
 const meal = run('node src/index.js message "lunch chicken rice and latte"');
 const workout = run('node src/index.js message "workout done bench 22.5 10 9 8 rpe 8"');
-const chat = run('node src/index.js message "今天不想练"');
+const greeting = run('node src/index.js message "你好"');
+const plan = run('node src/index.js message "今天练啥来着"');
+const lazy = run('node src/index.js message "今天不想练"');
+const anxious = run('node src/index.js message "我有点焦虑，怕自己胖了"');
 
-for (const [scene, reply] of Object.entries({ weight, meal, workout, chat })) {
+for (const [scene, reply] of Object.entries({ weight, meal, workout, greeting, plan, lazy, anxious })) {
   const lines = reply.split('\n').filter(Boolean);
   assert(lines.length >= 2, `${scene} reply should use multiple WeChat lines.`);
   assert(reply.length <= 500, `${scene} reply should respect the skill length limit.`);
@@ -38,3 +41,6 @@ assert(weight.includes('97.8kg'), 'Weight reply lost its fact.');
 assert(meal.includes('950 kcal') && meal.includes('蛋白 48g'), 'Meal reply lost nutrition facts.');
 assert(workout.includes('RPE 8'), 'Workout reply lost RPE.');
 assert(!weight.startsWith('猫猫：'), 'Replies should not always use a label prefix.');
+assert(plan.includes('Today Upper A'), 'Training-plan question should return the workout card.');
+assert(lazy !== greeting && anxious !== lazy, 'Different chat scenes should not reuse one generic reply.');
+assert(!lazy.includes('Today Upper A') && /不想练|没电|不要求/.test(lazy), 'Lazy message should use the user_lazy scene, not a training card.');

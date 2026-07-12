@@ -33,6 +33,8 @@ function buildViewModel(scene, facts, config) {
     calorieTarget,
     proteinTarget,
     rpe,
+    text: facts.text || '',
+    workoutCard: facts.workoutCard || '',
     weightTrend: weightTrend(hasDelta ? delta : null),
     weightNextAction: '先喝点水，下一餐继续记，我来帮你看趋势。',
     proteinStatus: proteinStatus(dailyProtein, targets.protein_g),
@@ -89,7 +91,10 @@ function legacyRender(scene, view, profile) {
   if (scene === 'weight_logged') return `${label}: ${view.weightKg}kg recorded. ${view.weightTrend}`;
   if (scene === 'meal_logged') return `${label}: meal recorded, ~${view.calories} kcal and ${view.protein}g protein.`;
   if (scene === 'workout_logged') return `${label}: workout recorded. RPE ${view.rpe}.`;
-  if (scene === 'chat') return `${label}: send weight, meal, workout, or ask for today's plan.`;
+  if (scene === 'training_card') return `${label}: ${view.workoutCard}`;
+  if (scene === 'user_lazy') return `${label}: start with the smallest version of the workout. Show up first.`;
+  if (scene === 'user_anxious') return `${label}: pause, breathe, and give me one concrete thing we can handle next.`;
+  if (scene === 'casual_greeting' || scene === 'chat') return `${label}: send weight, meal, workout, or ask for today's plan.`;
   return 'Done.';
 }
 
