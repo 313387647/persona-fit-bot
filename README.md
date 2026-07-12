@@ -2,6 +2,8 @@
 
 A local, config-driven personal fitness assistant framework for WeChat-style chat bots. It runs on your machine, stores data in SQLite, supports swappable channels, and keeps LLM usage optional.
 
+中文完整介绍、配置教学、接口契约、数据库、微信接入、测试和部署请见 [产品介绍与配置手册](docs/product-guide-zh-CN.md)。
+
 Catgirl fitness is only the default skill. The core app is persona-neutral.
 
 ## Quick Start
