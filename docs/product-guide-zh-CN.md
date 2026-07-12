@@ -184,6 +184,8 @@ npm run schedule:list
 
 真正决定当前表达方式的是 `active_skill`。`language`、`max_reply_chars` 与 `style_overrides` 是预留配置，不会替代 Skill 元数据。
 
+自动化测试可用 `PERSONA_FIT_ACTIVE_SKILL=<skill-id>` 临时覆盖当前人格，不会写回 `persona.json`。
+
 ### 4.6 `config/channels.json`
 
 Console 是零配置默认值：
@@ -455,6 +457,8 @@ npm run skill:use -- calm-coach
 ```
 
 Skill 可以影响标签、语气、语言和场景表达，不能直接读写数据库、调用微信、执行图片识别或创建定时任务。
+
+Skill 还可以在 `skill.json` 中声明 `reply_templates`：每个场景拥有多组微信短行模板，渲染器只注入计算好的事实并限制长度。这是当前猫娘表达的离线基础，不依赖 LLM。
 
 ## 10. 食物图片识别教学
 

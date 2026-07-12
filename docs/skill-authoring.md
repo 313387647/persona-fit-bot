@@ -63,3 +63,19 @@ Required scenes:
 ## Boundaries
 
 A skill can say how replies should feel. It should not say how to write SQLite records, parse reminders, call WeChat, or analyze food images. Those belong in `src/services`, `src/core`, `src/channels`, and `src/llm`.
+
+## Reply Templates
+
+`skill.json` can include `reply_templates` so the renderer can apply a personality without embedding user-visible wording in business code. Each scene maps to one or more variants; each variant is a list of WeChat lines.
+
+```json
+{
+  "reply_templates": {
+    "weight_logged": [
+      ["{{weightKg}}kg，收到。", "{{weightTrend}}", "{{weightNextAction}}"]
+    ]
+  }
+}
+```
+
+The current renderer provides facts such as `weightKg`, `weightTrend`, `calories`, `protein`, `dailyCalories`, `calorieTarget`, `proteinStatus`, `rpe`, and `recoveryNudge`. Templates never write data or make calculations. `npm run skill:validate` checks that every configured variant is a non-empty array of strings.

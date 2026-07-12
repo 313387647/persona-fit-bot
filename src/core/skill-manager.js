@@ -62,7 +62,7 @@ function listSkillInfo() {
 }
 
 function activeSkill(config) {
-  const name = config.persona?.active_skill || config.app?.active_skill || 'catgirl-fitness';
+  const name = process.env.PERSONA_FIT_ACTIVE_SKILL || config.persona?.active_skill || config.app?.active_skill || 'catgirl-fitness';
   return skillInfo(name);
 }
 
@@ -124,8 +124,28 @@ function validateSkill(name) {
     if (!Number.isFinite(Number(meta.max_reply_chars)) || Number(meta.max_reply_chars) <= 0) issues.push('skill.json max_reply_chars must be a positive number');
     if (!Array.isArray(meta.scenes)) issues.push('skill.json scenes must be an array');
     else for (const scene of REQUIRED_SCENES) if (!meta.scenes.includes(scene)) issues.push(`skill.json scenes missing: ${scene}`);
+    if (meta.reply_templates !== undefined) validateReplyTemplates(meta.reply_templates, issues);
   }
   return { name, ok: issues.length === 0, issues };
+}
+
+function validateReplyTemplates(templates, issues) {
+  if (!templates || typeof templates !== 'object' || Array.isArray(templates)) {
+    issues.push('skill.json reply_templates must be an object');
+    return;
+  }
+  for (const [scene, variants] of Object.entries(templates)) {
+    if (!Array.isArray(variants) || !variants.length) {
+      issues.push(`reply_templates.${scene} must contain variants`);
+      continue;
+    }
+    for (const variant of variants) {
+      if (!Array.isArray(variant) || !variant.length || variant.some(line => typeof line !== 'string' || !line.trim())) {
+        issues.push(`reply_templates.${scene} variants must be non-empty string arrays`);
+        break;
+      }
+    }
+  }
 }
 
 function validateSkills() {
@@ -158,5 +178,6 @@ module.exports = {
   createSkill,
   validateSkill,
   validateSkills,
+  validateReplyTemplates,
   REQUIRED_SCENES
 };

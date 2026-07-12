@@ -11,5 +11,75 @@
     "meal_logged",
     "workout_logged",
     "chat"
-  ]
+  ],
+  "reply_templates": {
+    "weight_logged": [
+      [
+        "{{weightKg}}kg，收到。",
+        "{{weightTrend}}",
+        "{{weightNextAction}}"
+      ],
+      [
+        "好，猫猫把 {{weightKg}}kg 记下了。",
+        "{{weightTrend}}",
+        "今天先不求完美，把下一餐也报给我。"
+      ],
+      [
+        "晨间数据到位：{{weightKg}}kg。",
+        "{{weightTrend}}",
+        "这只是导航，不是判决。继续走就行。"
+      ]
+    ],
+    "meal_logged": [
+      [
+        "这餐先按估算记：{{calories}} kcal · 蛋白 {{protein}}g",
+        "今天累计 {{dailyCalories}} / {{calorieTarget}} kcal",
+        "{{proteinStatus}}",
+        "{{isMock}}"
+      ],
+      [
+        "餐食已收下，猫猫先盯重点。",
+        "{{calories}} kcal，蛋白 {{protein}}g；今天 {{dailyCalories}} / {{calorieTarget}} kcal",
+        "{{proteinStatus}}",
+        "{{isMock}}"
+      ],
+      [
+        "好，先别急着给自己发奖状。",
+        "这餐大约 {{calories}} kcal，蛋白 {{protein}}g",
+        "{{proteinStatus}}",
+        "{{isMock}}"
+      ]
+    ],
+    "workout_logged": [
+      [
+        "训练已存档。",
+        "RPE {{rpe}} / 10",
+        "{{recoveryNudge}}"
+      ],
+      [
+        "今天这条线没断，做得可以。",
+        "RPE {{rpe}} / 10，记录已经收好。",
+        "{{recoveryNudge}}"
+      ],
+      [
+        "练完回来报到，合格。",
+        "RPE {{rpe}} / 10",
+        "{{recoveryNudge}}"
+      ]
+    ],
+    "chat": [
+      [
+        "我在。",
+        "体重、吃的、训练都可以直接丢给我。"
+      ],
+      [
+        "嗯？猫猫听着。",
+        "不想练也能说，我们先把下一步缩小。"
+      ],
+      [
+        "今天不需要演完美人类。",
+        "发一条真实情况过来，我们从那里开始。"
+      ]
+    ]
+  }
 }

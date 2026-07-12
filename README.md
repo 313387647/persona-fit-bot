@@ -33,6 +33,7 @@ Without WeChat configuration, replies go to console.
 - `npm run test:message`: test weight, meal, and workout messages.
 - `npm run test:incoming`: test generic incoming-message wrappers.
 - `npm run test:vision`: run the virtual-user image-recording flow with the deterministic food-vision mock.
+- `npm run test:persona`: validate Skill-owned reply templates and WeChat line layout.
 - `npm run test:reminder`: test reminder rendering.
 - `npm run test:smoke`: run the full local smoke test against `tmp/smoke-test.db`.
 - `npm run db:counts`: print SQLite table counts.
