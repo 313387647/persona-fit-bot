@@ -30,6 +30,7 @@ Without WeChat configuration, replies go to console.
 - `npm run init-db`: initialize SQLite.
 - `npm run test:message`: test weight, meal, and workout messages.
 - `npm run test:incoming`: test generic incoming-message wrappers.
+- `npm run test:vision`: run the virtual-user image-recording flow with the deterministic food-vision mock.
 - `npm run test:reminder`: test reminder rendering.
 - `npm run test:smoke`: run the full local smoke test against `tmp/smoke-test.db`.
 - `npm run db:counts`: print SQLite table counts.
@@ -57,9 +58,11 @@ Without WeChat configuration, replies go to console.
 - Skills affect tone and scene rendering, not persistence or scheduling.
 - Each skill owns `SKILL.md` plus optional `skill.json` metadata.
 
+See [food vision setup](docs/food-vision.md) for the optional image adapter and its development-only mock.
+
 ## Test Isolation
 
-`npm run test:smoke` sets `PERSONA_FIT_DB_PATH=tmp/smoke-test.db`, so smoke tests do not pollute the user's real database. The smoke test verifies export/import restore behavior.
+Every `npm run test:*` command uses an isolated SQLite file under `tmp/` and forces the Console channel, so validation does not pollute the user's database or send real WeChat messages.
 
 ## Project Layout
 
@@ -78,4 +81,3 @@ tests/        Smoke test entrypoints
 ## Sharing This Project
 
 Share the repository without `config/*.json`, `data/*.db`, `tmp/*.db`, `logs/`, `backups/`, `exports/`, or `.env`. New users run `npm run setup` to generate their own local configs.
-

@@ -12,6 +12,7 @@ const reminders = require('../services/reminder-service');
 const summary = require('../services/summary-service');
 const exporter = require('../services/export-service');
 const gymMigration = require('../services/gym-migration-service');
+const foodVision = require('../llm/food-vision');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 
@@ -117,14 +118,38 @@ async function handleIncoming(input) {
     return { reply, actions: [{ type: 'reminder', event: payload.event }], payload };
   }
   if (payload.type === 'image') {
-    const reply = '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
     const config = withRuntimeContext(loadConfig(), payload.channel_context);
+    const analysis = foodVision.analyzeFoodImage({
+      imagePath: payload.image_path,
+      hint: payload.text,
+      config: config.llm?.food_vision || {}
+    });
+    if (analysis.ok) {
+      const date = logicalDate();
+      const facts = meals.logMeal({
+        date,
+        mealType: meals.inferMealType(payload.text),
+        source: analysis.source,
+        imagePath: payload.image_path,
+        items: analysis.items,
+        confidence: analysis.confidence,
+        note: payload.text || analysis.note
+      });
+      const reply = render('meal_logged', facts, config);
+      withDb(db => db.prepare(`
+        INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
+        VALUES (?, ?, ?, ?, ?)
+      `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', provider: analysis.provider, confidence: analysis.confidence })));
+      await channel.send(reply, config);
+      return { reply, actions: [{ type: 'meal_logged', source: analysis.source, confidence: analysis.confidence }], payload };
+    }
+    const reply = imageFailureReply(analysis.status);
     withDb(db => db.prepare(`
       INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
       VALUES (?, ?, ?, ?, ?)
-    `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: 'vision_not_configured' })));
+    `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: analysis.status || 'vision_not_configured' })));
     await channel.send(reply, config);
-    return { reply, actions: [{ type: 'image_received', status: 'vision_not_configured' }], payload };
+    return { reply, actions: [{ type: 'image_received', status: analysis.status || 'vision_not_configured' }], payload };
   }
   const reply = await handleMessage(payload.text || '', { channelContext: payload.channel_context });
   return { reply, actions: [{ type: 'message_handled' }], payload };
@@ -169,6 +194,11 @@ function startChannelListener() {
 function withRuntimeContext(config, channelContext) {
   if (channelContext && config.channels?.wechat) config.channels.wechat.runtime_context = channelContext;
   return config;
+}
+
+function imageFailureReply(status) {
+  if (status === 'missing_image_path') return '收到图片了，但接入端没有提供可读取的图片路径。我先不乱估，补一句文字描述也可以。';
+  return '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
 }
 
 module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, startChannelListener, skills, dbPath };

@@ -1,0 +1,19 @@
+{
+  "display_name": "Virtual Fitness Tester",
+  "height_cm": 175,
+  "goal": "fat_loss",
+  "events": {
+    "weight": "86.4",
+    "meal_photo": {
+      "image_path": "/virtual/photos/lunch-chicken-rice.jpg",
+      "text": "午饭：鸡腿饭和无糖拿铁"
+    },
+    "workout": "练完了，卧推20 10 10 8，RPE 7"
+  },
+  "expected": {
+    "meal_source": "image_mock",
+    "calories": 740,
+    "protein_g": 45,
+    "meal_items": 3
+  }
+}

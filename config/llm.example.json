@@ -7,6 +7,7 @@
   "food_vision": {
     "enabled": false,
     "provider": "",
-    "api_key_env": "FOOD_VISION_API_KEY"
+    "api_key_env": "FOOD_VISION_API_KEY",
+    "notes": "Set provider to mock only for local development. Mock output is always labeled as a test estimate."
   }
 }

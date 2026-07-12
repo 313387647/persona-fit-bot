@@ -93,10 +93,12 @@ async function pollLoop({ credentials, normalized, onIncoming }) {
           saveContext(normalized.stateDir, message.from_user_id, contextToken);
         }
         if (!text && !hasImage(message)) continue;
+        const imagePath = extractImagePath(message);
         const payload = {
           source: 'wechat',
           type: hasImage(message) ? 'image' : 'text',
           text,
+          image_path: imagePath,
           timestamp: message.create_time_ms ? new Date(message.create_time_ms).toISOString() : new Date().toISOString(),
           channel_context: { user_id: message.from_user_id, context_token: contextToken },
           raw: message
@@ -174,6 +176,13 @@ function hasImage(message) {
   return (message.item_list || []).some(item => item.type === 2 || item.image_item);
 }
 
+function extractImagePath(message) {
+  const item = (message.item_list || []).find(current => current.type === 2 || current.image_item);
+  if (!item) return null;
+  const image = item.image_item || item;
+  return image.image_path || image.file_path || image.path || image.url || null;
+}
+
 function stateFile(stateDir, name) {
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   return path.join(stateDir, name);
@@ -213,4 +222,4 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-module.exports = { normalizeConfig, status, send, start, extractText, hasImage, readCredentials };
+module.exports = { normalizeConfig, status, send, start, extractText, hasImage, extractImagePath, readCredentials };

@@ -11,6 +11,7 @@
     "init-db": "node src/index.js init-db",
     "test:message": "node tests/message.js",
     "test:incoming": "node tests/incoming.js",
+    "test:vision": "node tests/phase2.js",
     "test:reminder": "node tests/reminder.js",
     "skill:list": "node src/index.js skill list",
     "skill:use": "node src/index.js skill use",
