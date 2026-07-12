@@ -1,0 +1,30 @@
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+const env = { ...process.env, PERSONA_FIT_DB_PATH: path.join('tmp', 'reminder-test.db') };
+
+function run(cmd) {
+  const output = execFileSync(cmd, { shell: true, encoding: 'utf8', env }).trim();
+  console.log(`$ ${cmd}`);
+  if (output) console.log(output);
+  return output;
+}
+
+function assertIncludes(output, expected) {
+  if (!output.includes(expected)) throw new Error(`Expected output to include: ${expected}`);
+}
+
+function parseJson(output) {
+  return JSON.parse(output.slice(output.indexOf('{')));
+}
+
+run('npm run setup');
+run('node src/index.js db reset --yes');
+assertIncludes(run('node src/index.js reminder morning_checkin'), 'Good morning');
+assertIncludes(run('node src/index.js reminder lunch'), 'Eating window');
+assertIncludes(run('node src/index.js reminder training_card'), 'Today');
+assertIncludes(run('node src/index.js reminder evening_summary'), 'Summary');
+assertIncludes(run('node src/index.js reminder morning_checkin'), 'Skipped duplicate reminder');
+
+const counts = parseJson(run('node src/index.js db counts'));
+if (counts.reminder_logs !== 4) throw new Error(`Unexpected reminder test counts: ${JSON.stringify(counts)}`);

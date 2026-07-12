@@ -26,3 +26,6 @@ The smoke test verifies:
 - workout logging
 - reminder generation
 - DB count and summary commands
+## Isolated Acceptance Tests
+
+`npm run test:message`, `npm run test:reminder`, `npm run test:incoming`, and `npm run test:smoke` each set `PERSONA_FIT_DB_PATH` to a separate file under `tmp/`. They are safe to run on a configured local installation without modifying its active SQLite database.
