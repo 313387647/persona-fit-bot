@@ -5,6 +5,7 @@
   },
   "wechat": {
     "enabled": false,
+    "adapter": "command",
     "command": "",
     "args": [
       "{{message}}"
@@ -12,6 +13,8 @@
     "timeout_ms": 10000,
     "inbox_dir": "",
     "status_command": "",
-    "adapter_notes": "Set command/args for Clawbot, wechat-acp, or a wrapper script. The {{message}} placeholder is replaced with final reply text. Legacy send_command still works but command/args is preferred."
+    "credentials_path": "~/.claude/channels/weixin/credentials.json",
+    "state_dir": "~/.persona-fit-bot/wechat-ilink",
+    "adapter_notes": "Use adapter=command with command/args for Clawbot or wechat-acp. Use adapter=ilink for the local iLink Bot long-poll listener; iLink credentials stay outside this project. The {{message}} placeholder is replaced with final reply text."
   }
 }

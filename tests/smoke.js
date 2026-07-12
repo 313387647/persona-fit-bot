@@ -6,6 +6,7 @@ const wechat = require('../src/channels/wechat');
 
 const testDb = path.join('tmp', 'smoke-test.db');
 process.env.PERSONA_FIT_DB_PATH = testDb;
+process.env.PERSONA_FIT_CHANNEL = 'console';
 
 function run(cmd) {
   const output = execFileSync(cmd, { shell: true, encoding: 'utf8', env: process.env }).trim();
@@ -90,4 +91,3 @@ const migrated = JSON.parse(run(`node src/index.js migrate gym --source "${legac
 if (!migrated.imported || migrated.weights !== 1 || migrated.meals !== 1 || migrated.meal_items !== 2 || migrated.workouts !== 1 || migrated.exercise_sets !== 1) throw new Error(`GYM migration failed: ${JSON.stringify(migrated)}`);
 const migratedCounts = parseJsonAfterNpm(run('npm run db:counts'));
 if (migratedCounts.weight_logs !== 1 || migratedCounts.meals !== 1 || migratedCounts.meal_items !== 2 || migratedCounts.workouts !== 1 || migratedCounts.exercise_sets !== 1) throw new Error(`GYM migrated counts failed: ${JSON.stringify(migratedCounts)}`);
-

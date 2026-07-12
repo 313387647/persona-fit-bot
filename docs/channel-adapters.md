@@ -86,3 +86,20 @@ node scripts/wechat-incoming.js --image-path /absolute/path/to/photo.jpg --text 
 The wrapper accepts common Clawbot/wechat-acp-ish keys like `text`, `content`, `message`, `msg`, `image_path`, and `imagePath`. It normalizes them before handing off to the core app.
 
 The channel adapter must stay transport-only. Incoming wrappers should only translate transport payloads into core payloads.
+# WeChat iLink Bot
+
+After connecting with the WeChat iLink plugin, select the built-in long-poll adapter in local `config/channels.json`:
+
+```json
+{
+  "default": "wechat",
+  "wechat": {
+    "enabled": true,
+    "adapter": "ilink",
+    "credentials_path": "~/.claude/channels/weixin/credentials.json",
+    "state_dir": "~/.persona-fit-bot/wechat-ilink"
+  }
+}
+```
+
+Run `npm run start`. The process receives messages through iLink, normalizes them through the core incoming boundary, and replies in the same WeChat conversation. iLink replies require the context of an inbound message, so send the bot a message first after startup. Do not run a second iLink long-poll consumer for the same bot at the same time.

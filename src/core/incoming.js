@@ -10,6 +10,7 @@ function normalizeIncomingPayload(input = {}) {
     text: text || '',
     image_path: imagePath,
     event,
+    channel_context: payload.channel_context || payload.channelContext || null,
     timestamp: payload.timestamp || payload.created_at || new Date().toISOString(),
     raw: payload
   };

@@ -15,7 +15,13 @@ function validateConfig(config) {
   if (config.channels?.default === 'wechat') {
     const wechat = config.channels?.wechat || {};
     if (!wechat.enabled) issues.push('wechat channel is default but disabled');
-    if (!wechat.command && !wechat.send_command) issues.push('wechat channel is default but command is not configured');
+    if (wechat.adapter === 'ilink') {
+      if (wechat.credentials_path !== undefined && typeof wechat.credentials_path !== 'string') {
+        issues.push('channels.wechat.credentials_path must be a string');
+      }
+    } else if (!wechat.command && !wechat.send_command) {
+      issues.push('wechat channel is default but command is not configured');
+    }
     if (wechat.args && !Array.isArray(wechat.args)) issues.push('channels.wechat.args must be an array');
   }
   if (!config.persona?.active_skill) issues.push('persona.active_skill is required');
@@ -29,4 +35,3 @@ function validateConfig(config) {
 }
 
 module.exports = { validateConfig, isTime };
-

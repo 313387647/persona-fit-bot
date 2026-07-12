@@ -41,6 +41,8 @@ async function main() {
   else if (cmd === 'init-db') console.log(app.initDatabase());
   else if (cmd === 'start') {
     const { startScheduler } = require('./scheduler/scheduler');
+    const channelState = app.startChannelListener();
+    console.log(`Channel listener: ${channelState.channel || 'wechat'}${channelState.started ? ' started' : ' not started'}`);
     startScheduler();
     await new Promise(() => {});
   } else if (cmd === 'message') await app.handleMessage(args.join(' '));
@@ -75,4 +77,3 @@ main().catch(e => {
   console.error(e.message);
   process.exitCode = 1;
 });
-

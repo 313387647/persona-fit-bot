@@ -93,7 +93,7 @@ function migrateGym(source, { confirmed = false } = {}) {
 
 async function testChannel() {
   const config = loadConfig();
-  return JSON.stringify(channel.test(config), null, 2);
+  return JSON.stringify(await channel.test(config), null, 2);
 }
 
 function channelStatus() {
@@ -118,20 +118,20 @@ async function handleIncoming(input) {
   }
   if (payload.type === 'image') {
     const reply = '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
-    const config = loadConfig();
+    const config = withRuntimeContext(loadConfig(), payload.channel_context);
     withDb(db => db.prepare(`
       INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
       VALUES (?, ?, ?, ?, ?)
     `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: 'vision_not_configured' })));
-    channel.send(reply, config);
+    await channel.send(reply, config);
     return { reply, actions: [{ type: 'image_received', status: 'vision_not_configured' }], payload };
   }
-  const reply = await handleMessage(payload.text || '');
+  const reply = await handleMessage(payload.text || '', { channelContext: payload.channel_context });
   return { reply, actions: [{ type: 'message_handled' }], payload };
 }
 
-async function handleMessage(text) {
-  const config = loadConfig();
+async function handleMessage(text, { channelContext = null } = {}) {
+  const config = withRuntimeContext(loadConfig(), channelContext);
   const date = logicalDate();
   const intent = route(text);
   let reply;
@@ -150,16 +150,25 @@ async function handleMessage(text) {
     INSERT INTO chat_events(direction, event_type, text, parsed_intent)
     VALUES (?, ?, ?, ?)
   `).run('in', 'message', text, JSON.stringify(intent)));
-  channel.send(reply, config);
+  await channel.send(reply, config);
   return reply;
 }
 
 async function handleReminder(eventType, force = false) {
   const config = loadConfig();
   const result = reminders.sendReminder({ eventType, date: logicalDate(), config, force });
-  channel.send(result.message, config);
+  await channel.send(result.message, config);
   return result.message;
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, skills, dbPath };
+function startChannelListener() {
+  const config = loadConfig();
+  return channel.start(config, handleIncoming);
+}
 
+function withRuntimeContext(config, channelContext) {
+  if (channelContext && config.channels?.wechat) config.channels.wechat.runtime_context = channelContext;
+  return config;
+}
+
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, startChannelListener, skills, dbPath };
