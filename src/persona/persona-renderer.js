@@ -5,7 +5,8 @@ function renderDecision({ decision, state, action }) {
   if (decision.move === 'offer_reschedule') return '可以改期，但别把一周练成补作业。\n回复「确认改期」后，我会只顺延这一次。';
   if (decision.move === 'recommend_recovery') return `今天先不硬顶。\n${decision.reason}\n做轻松步行、拉伸或休息；疼痛加重请停止训练并寻求专业医疗建议。`;
   if (decision.move === 'review_and_restart') return '中断几天不需要补齐所有记录。\n今天只做一件小事：走 20 分钟，或报一餐。明天我再接着带你回节奏。';
-  if (decision.move === 'acknowledge_and_continue') {
+  if (decision.move === 'acknowledge_and_continue' || decision.move === 'request_record' || decision.move === 'celebrate_consistency') {
+    if (action?.type === 'correct_latest_workout_rpe') return `已把上一条训练的 RPE 改为 ${action.result.rpe}。\n后续训练量会按这个疲劳记录判断。`;
     if (action?.result?.corrected) return `已把刚才那餐改成${action.result.replacement}，没有新增记录。`;
     if (action?.result?.undone) return `已撤销刚才的${action.result.target}记录。`;
     if (action?.type === 'log_weight') return `${action.result.weightKg}kg 已记录。\n下一步按今天的节奏继续，不用额外加码。`;
@@ -13,6 +14,7 @@ function renderDecision({ decision, state, action }) {
     if (action?.type === 'log_workout') return `训练已记录，RPE ${action.result.rpe ?? '未填'}。\n今天这条线没断，恢复也要跟上。`;
     if (action?.type === 'upsert_checkin') return '今天的状态已记下。\n我会按你的精力和时间给计划降级，不让你硬顶。';
     if (action?.type === 'create_commitment') return '承诺已记下。\n到点我会看结果跟进；完成了就不催。';
+    if (action?.type === 'close_active_commitments') return '收到，不再催你这件事。\n需要重新安排时直接告诉我。';
     return '收到，已经记下。\n下一步按今天的节奏继续，不用额外加码。';
   }
   return '我需要一点关键信息，才能给你靠谱建议。\n告诉我今天可用时间、疲劳或最想解决的一件事。';
