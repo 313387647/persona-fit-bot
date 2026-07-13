@@ -14,7 +14,7 @@ function decide({ understanding, state, config }) {
   if (understanding.intent === 'user_anxious') return { ...base, move: 'ask_for_missing_context', reason: '先把焦虑缩小为一件可处理的小事。', options: ['告诉我现在最担心的是体重、饮食还是训练'], follow_up: null };
   if (understanding.intent === 'exercise_question') return { ...base, move: 'ask_for_missing_context', reason: '这是动作技术问题，先确认动作和当前不适部位。', options: ['说一下是动作轨迹、发力还是疼痛'], follow_up: null };
   if (understanding.intent === 'reschedule_request') return { ...base, move: 'offer_reschedule', reason: '改期会改变本周安排，需要先确认。', options: ['确认后顺延一次，不补做两份训练'], must_include: ['需要确认'], follow_up: null };
-  if (understanding.intent === 'ask_plan') return { ...base, move: 'offer_full_workout', reason: '今天有既定计划。', options: [state.today_plan], follow_up: { type: 'workout_check', after_hours: 3 } };
+  if (understanding.intent === 'ask_plan') return { ...base, move: 'offer_full_workout', reason: '今天有既定计划。', options: [state.today_plan], must_include: state.training_progress?.primary ? ['基于上次训练数据给出一条保守建议'] : [], must_avoid: ['擅自修改长期计划', '高 RPE 时建议加重量'], follow_up: { type: 'workout_check', after_hours: 3 } };
   if (understanding.intent === 'daily_checkin' && Number.isFinite(checkin.energy) && checkin.energy <= 3) return { ...base, move: 'recommend_recovery', reason: '精力偏低，今天优先恢复或短版。', options: ['20 分钟短版', '步行和拉伸'], follow_up: { type: 'checkin', after_hours: 12 } };
   if (understanding.intent === 'commitment') return { ...base, move: 'celebrate_consistency', reason: '已记录明确承诺，按结果跟进。', options: [], follow_up: { type: 'commitment', after_hours: 3 } };
   if (understanding.intent === 'workout_log' && state.adherence.days_7 >= 5) return { ...base, move: 'celebrate_consistency', reason: '最近一周的执行连续性很好。', options: [], follow_up: null };

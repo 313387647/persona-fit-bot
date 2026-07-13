@@ -1,6 +1,6 @@
 function renderDecision({ decision, state, action, understanding = {} }) {
   const plan = decision.options?.[0];
-  if (decision.move === 'offer_full_workout') return formatPlan('今天按完整计划来：', plan);
+  if (decision.move === 'offer_full_workout') return formatPlan('今天按完整计划来：', plan, '练完回我：完成情况 + RPE。', progressionLine(state.training_progress?.primary));
   if (decision.move === 'offer_short_workout') return formatPlan(decision.reason.includes('不想练') ? '可以不想练，但别直接消失。今天做短版：' : '今天时间紧，做短版就够：', plan, '完成就算赢，别补作业。');
   if (decision.move === 'offer_reschedule') {
     if (action?.result?.staged) return `可以改到 ${action.result.toDate}，训练内容保持 ${action.result.workoutType}。\n回复「确认改期」后，我才会调整提醒。`;
@@ -43,7 +43,31 @@ function chatFallback(understanding) { if (understanding.intent === 'casual_gree
 function hash(text) { return [...text].reduce((sum, char) => ((sum * 31) + char.charCodeAt(0)) >>> 0, 0); }
 function weightReply(result, state) { const trend = state.weight_trend || {}; if (trend.samples >= 7 && trend.weight_14d_change != null && Math.abs(trend.weight_14d_change) < 0.2) return `${result.weightKg}kg 已记录。\n近两周趋势基本没动，先把训练出勤和饮食记录守住，不急着砍热量。`; if (result.delta > 0) return `${result.weightKg}kg 已记录，比上次高 ${result.delta.toFixed(1)}kg。\n单日波动先不下结论，今天照常吃、照常动就好。`; if (result.delta < 0) return `${result.weightKg}kg 已记录，比上次轻 ${Math.abs(result.delta).toFixed(1)}kg。\n继续按原节奏，不需要因为一次下降额外加码。`; return `${result.weightKg}kg 已记录。\n这是一条趋势数据，不是今天表现的判决。`; }
 function mealReply(result, state) { const total = Math.round(result.daily.calories); const target = state.nutrition.calorie_target; const mock = result.confidence === 'mock' ? '\n测试模拟识别，别当成真实看图结论。' : ''; if (target && total > target) return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天约 ${total}/${target} kcal；下一餐正常吃高蛋白和蔬菜，不用饿自己补偿。${mock}`; return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天累计约 ${total}${target ? `/${target}` : ''} kcal；下一餐优先把蛋白补稳。${mock}`; }
-function workoutReply(result, state) { if (state.had_active_workout_commitment) return `训练已记录，RPE ${result.rpe ?? '未填'}。\n你把答应自己的事做完了，今晚只管吃饭、洗澡、休息。`; if (result.rpe >= 9) return `训练已记录，RPE ${result.rpe}。\n强度已经够高，今天到这里，不追加动作。`; return `训练已记录，RPE ${result.rpe ?? '未填'}。\n完成就够了，恢复比再补一点训练更重要。`; }
+function workoutReply(result, state) {
+  const detail = formatRecordedExercises(result.exercises);
+  const progress = formatProgress(result.progress);
+  const suffix = [detail, progress].filter(Boolean).join('\n');
+  if (state.had_active_workout_commitment) return `训练已记录，RPE ${result.rpe ?? '未填'}。\n你把答应自己的事做完了，今晚只管吃饭、洗澡、休息。${suffix ? `\n${suffix}` : ''}`;
+  if (result.rpe >= 9) return `训练已记录，RPE ${result.rpe}。\n强度已经够高，今天到这里，不追加动作。${suffix ? `\n${suffix}` : ''}`;
+  return `训练已记录，RPE ${result.rpe ?? '未填'}。\n完成就够了，恢复比再补一点训练更重要。${suffix ? `\n${suffix}` : ''}`;
+}
+function formatRecordedExercises(exercises = []) {
+  if (!exercises.length) return '';
+  return `动作已存档：${exercises.slice(0, 2).map(item => `${item.name}${item.weight != null ? ` ${item.weight}kg` : ''} × ${item.reps.join('/')}`).join('；')}${exercises.length > 2 ? '。' : ''}`;
+}
+function formatProgress(progress = []) {
+  const item = progress.find(value => value.status === 'added_weight' || value.status === 'added_reps');
+  if (!item) return '';
+  if (item.status === 'added_weight') return `${item.name} 比上次加重了，下一次先保持动作质量。`;
+  return `${item.name} 同重量完成次数更多，进步已记下。`;
+}
 function checkinReply(result) { if (result.pain >= 4) return '身体状态已记下。\n今天优先恢复，不需要向原计划证明什么。'; if (result.sleep_hours != null && result.sleep_hours < 6) return `昨晚睡 ${result.sleep_hours} 小时这件事我记住了。\n今天按低配版走，别硬顶完整训练。`; return '今天的状态已记下。\n我会按你的精力和时间给计划降级，不让你硬顶。'; }
-function formatPlan(title, plan, end = '练完回我：完成情况 + RPE。') { if (!plan?.exercises?.length) return `${title}\n今天没有固定训练，走 20 分钟也算完成。`; return [title, plan.type || '训练', ...plan.exercises.map((x, i) => `${i + 1}. ${x.name} ${x.target}`), end].join('\n'); }
+function formatPlan(title, plan, end = '练完回我：完成情况 + RPE。', guidance = '') { if (!plan?.exercises?.length) return `${title}\n今天没有固定训练，走 20 分钟也算完成。`; return [title, plan.type || '训练', ...plan.exercises.map((x, i) => `${i + 1}. ${x.name} ${x.target}`), guidance, end].filter(Boolean).join('\n'); }
+function progressionLine(item) {
+  if (!item) return '';
+  const weight = item.weight == null ? '' : `${item.weight}kg`;
+  if (item.move === 'increase_small') return `今天重点：${item.exercise_name} 上次 ${weight} 已完成目标上限；热身无痛且动作稳定时，可尝试最小档位加重。`;
+  if (item.move === 'hold_weight') return `今天重点：${item.exercise_name} 上次 RPE 偏高；本次保持 ${weight || '当前重量'}，不加组。`;
+  return `今天重点：${item.exercise_name} 上次 ${weight} ${item.reps.join('/')}；先保持重量，把次数做稳。`;
+}
 module.exports = { renderDecision };

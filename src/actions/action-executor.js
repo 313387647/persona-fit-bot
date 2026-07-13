@@ -11,7 +11,7 @@ function execute({ understanding, date, workoutType, config = {} }) {
   if (operation.type === 'log_weight') return done(operation.type, weight.logWeight({ date, weightKg: operation.weight_kg }));
   if (operation.type === 'log_meal_text') return done(operation.type, meals.logMeal({ date, mealType: understanding.entities.meal_type, items: meals.estimateText(operation.text), note: operation.text }));
   if (operation.type === 'log_meal_image') return done(operation.type, meals.logMeal({ date, mealType: operation.meal_type, source: operation.source, imagePath: operation.image_path, items: operation.items, confidence: operation.confidence, note: operation.note }));
-  if (operation.type === 'log_workout') return done(operation.type, workouts.logWorkout({ date, workoutType, exercises: [], rpe: operation.rpe, notes: operation.text }));
+  if (operation.type === 'log_workout') return done(operation.type, workouts.logWorkout({ date, workoutType, exercises: operation.exercises || [], rpe: operation.rpe, notes: operation.text }));
   if (operation.type === 'upsert_checkin') return done(operation.type, upsertCheckin(date, operation.values));
   if (operation.type === 'correct_latest_meal') return done(operation.type, correctLatestMeal(date, operation.replacement));
   if (operation.type === 'correct_latest_workout_rpe') return done(operation.type, correctLatestWorkoutRpe(date, operation.rpe));
