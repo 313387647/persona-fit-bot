@@ -33,7 +33,7 @@ assert(!filled.missedWeight && !filled.missedMeal && filled.workout, 'Filled day
 
 const daily = summary.dailySummary(monday, config);
 const evening = render('evening_summary', { summary: daily, context: filled }, config);
-assert(evening.includes('86.2kg') && evening.includes('评分：') && evening.includes('明天：'), 'Evening summary should include data, score, and next action.');
+assert(evening.includes('86.2kg') && evening.includes('今日成果：') && evening.includes('下一步：'), 'Evening summary should include data, outcome, and next action.');
 
 const sunday = buildContext('2026-07-12', config);
 const lazyRest = render('user_lazy', { text: '今天不想练', context: sunday }, config);

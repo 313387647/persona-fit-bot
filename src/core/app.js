@@ -18,6 +18,11 @@ const llm = require('../llm/client');
 const { polishReply } = require('../llm/reply-polisher');
 const channel = require('../channels');
 const skills = require('./skill-manager');
+const orchestrator = require('./orchestrator');
+const { buildCoachingState } = require('../state/coaching-state-service');
+const { evaluateSafety } = require('../coaching/safety-policy');
+const { planReminder } = require('../reminders/reminder-planner');
+const { renderDecision } = require('../persona/persona-renderer');
 
 async function setup() {
   const created = setupConfig();
@@ -170,46 +175,23 @@ async function handleIncoming(input) {
 }
 
 async function handleMessage(text, { channelContext = null } = {}) {
-  const config = withRuntimeContext(loadConfig(), channelContext);
-  const date = logicalDate();
-  const context = buildContext(date, config);
-  const intent = route(text);
-  let scene;
-  let facts;
-  if (intent.type === 'weight_log') {
-    scene = 'weight_logged';
-    facts = { ...weight.logWeight({ date, weightKg: intent.weightKg, note: text }), context };
-  } else if (intent.type === 'meal_text') {
-    scene = 'meal_logged';
-    facts = { ...meals.logMeal({ date, mealType: intent.mealType, items: meals.estimateText(intent.text), note: text }), context };
-  } else if (intent.type === 'workout_done') {
-    scene = 'workout_logged';
-    facts = { ...workouts.logWorkout({ date, workoutType: context.workoutType, exercises: intent.exercises, rpe: intent.rpe, notes: text }), context };
-  } else if (intent.type === 'ask_plan') {
-    scene = 'training_card';
-    facts = { workoutCard: workouts.workoutCard(config, date, true), context };
-  } else if (['user_lazy', 'user_anxious', 'casual_greeting', 'chat'].includes(intent.type)) {
-    scene = intent.type;
-    facts = { text, context };
-  } else {
-    scene = 'chat';
-    facts = { text, context };
-  }
-  const draft = render(scene, facts, config);
-  const polished = await polishReply({ scene, draft, userText: text, facts, config });
-  const reply = polished.text;
-  withDb(db => db.prepare(`
-    INSERT INTO chat_events(direction, event_type, text, parsed_intent)
-    VALUES (?, ?, ?, ?)
-  `).run('in', 'message', text, JSON.stringify(intent)));
-  await channel.send(reply, config);
-  return reply;
+  return (await orchestrator.handleText({ text, channelContext })).reply;
 }
 
 async function handleReminder(eventType, force = false) {
   const config = loadConfig();
   const date = logicalDate();
-  const context = buildContext(date, config);
+  const state = buildCoachingState({ date, config });
+  state.safety = evaluateSafety(state);
+  const planned = planReminder({ eventType, state, date });
+  if (!planned.send && !force) return `提醒已跳过：${planned.reason}`;
+  if (planned.scene === 'recovery_reminder') {
+    const message = renderDecision({ decision: planned.decision, state });
+    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false });
+    await channel.send(result.message, config);
+    return result.message;
+  }
+  const context = state.context;
   const prepared = reminders.prepareReminder({ eventType, date, config, context, force });
   const message = render(prepared.scene, prepared.facts, config);
   const result = reminders.finalizeReminder({ eventType, date, message, skipped: prepared.skipped });

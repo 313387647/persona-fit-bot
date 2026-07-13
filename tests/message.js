@@ -25,6 +25,6 @@ assertIncludes(run('node src/index.js message "lunch: chicken rice and latte"'),
 assertIncludes(run('node src/index.js message "workout done bench 22.5 10 9 8 rpe 8"'), 'RPE 8');
 
 const counts = parseJson(run('node src/index.js db counts'));
-if (counts.weight_logs !== 1 || counts.meals !== 1 || counts.workouts !== 1 || counts.chat_events !== 3) {
+if (counts.weight_logs !== 1 || counts.meals !== 1 || counts.workouts !== 1 || counts.chat_events < 6 || counts.coach_decisions !== 3 || counts.action_events < 9) {
   throw new Error(`Unexpected message test counts: ${JSON.stringify(counts)}`);
 }

@@ -1,0 +1,4 @@
+const { withDb } = require('../db/db');
+function remember(key, category, content, date, expiresAt = null) { return withDb(db => db.prepare(`INSERT INTO conversation_memory(memory_key, category, content_json, relevance_date, expires_at, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now','localtime')) ON CONFLICT(memory_key) DO UPDATE SET category=excluded.category, content_json=excluded.content_json, relevance_date=excluded.relevance_date, expires_at=excluded.expires_at, updated_at=excluded.updated_at`).run(key, category, JSON.stringify(content), date, expiresAt)); }
+function relevant(limit = 5) { return withDb(db => db.prepare("SELECT category, content_json, relevance_date FROM conversation_memory WHERE expires_at IS NULL OR expires_at > datetime('now','localtime') ORDER BY updated_at DESC LIMIT ?").all(limit).map(row => ({ ...row, content: JSON.parse(row.content_json) }))); }
+module.exports = { remember, relevant };

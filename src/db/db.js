@@ -21,9 +21,31 @@ function openDb({ mustExist = true } = {}) {
 
 function initDb() {
   const db = openDb({ mustExist: false });
-  db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-  db.close();
+  try {
+    db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+    runMigrations(db);
+  } finally { db.close(); }
   return dbPath();
+}
+
+function runMigrations(db) {
+  const migrationDir = path.join(__dirname, 'migrations');
+  if (!fs.existsSync(migrationDir)) return;
+  const current = Number(db.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get()?.value || 1);
+  const files = fs.readdirSync(migrationDir).filter(file => /^(\d+)_.*\.sql$/.test(file)).sort();
+  for (const file of files) {
+    const version = Number(file.match(/^(\d+)_/)[1]);
+    if (version <= current) continue;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(fs.readFileSync(path.join(migrationDir, file), 'utf8'));
+      db.prepare("INSERT INTO app_meta(key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(version));
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw new Error(`Migration ${file} failed: ${error.message}`);
+    }
+  }
 }
 
 function withDb(fn) {
@@ -34,7 +56,7 @@ function withDb(fn) {
 
 function tableCounts() {
   return withDb(db => {
-    const tables = ['weight_logs', 'meals', 'meal_items', 'workouts', 'exercise_sets', 'reminder_logs', 'chat_events'];
+    const tables = ['weight_logs', 'meals', 'meal_items', 'workouts', 'exercise_sets', 'reminder_logs', 'chat_events', 'daily_checkins', 'plan_versions', 'plan_adjustments', 'commitments', 'conversation_memory', 'coach_decisions', 'action_events', 'followup_events'];
     return Object.fromEntries(tables.map(table => [table, db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count]));
   });
 }
@@ -59,5 +81,4 @@ function resetDb({ confirmed = false } = {}) {
   return initDb();
 }
 
-module.exports = { dbPath, openDb, initDb, withDb, tableCounts, backupDb, resetDb };
-
+module.exports = { dbPath, openDb, initDb, runMigrations, withDb, tableCounts, backupDb, resetDb };

@@ -8,5 +8,4 @@ CREATE TABLE IF NOT EXISTS exercise_sets (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS reminder_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL, logical_date TEXT NOT NULL, scheduled_at TEXT, sent_at TEXT, status TEXT NOT NULL, message TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), UNIQUE(event_type, logical_date));
 CREATE TABLE IF NOT EXISTS chat_events (id INTEGER PRIMARY KEY AUTOINCREMENT, direction TEXT NOT NULL, event_type TEXT, text TEXT, image_path TEXT, parsed_intent TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
 CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-INSERT OR REPLACE INTO app_meta(key, value) VALUES ('schema_version', '1');
-
+INSERT OR IGNORE INTO app_meta(key, value) VALUES ('schema_version', '1');

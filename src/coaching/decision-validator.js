@@ -1,0 +1,3 @@
+const { MOVES } = require('./move-catalog');
+function validateDecision(decision, safety) { const issues = []; if (!MOVES.includes(decision.move)) issues.push('unknown_move'); if (safety.pain && decision.move === 'offer_full_workout') issues.push('pain_blocks_full_workout'); if (safety.no_progression && /加重|increase/i.test(JSON.stringify(decision.options))) issues.push('progression_blocked'); return { ok: issues.length === 0, issues, decision: issues.length ? { ...decision, move: 'recommend_recovery', reason: '安全策略已将计划降级。', options: ['恢复日'] } : decision }; }
+module.exports = { validateDecision };

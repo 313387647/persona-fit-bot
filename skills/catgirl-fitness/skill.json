@@ -170,9 +170,9 @@
         "热量：约 {{summaryCalories}} / {{calorieTarget}} kcal",
         "蛋白：约 {{summaryProtein}} / {{proteinTarget}}g",
         "训练：{{summaryWorkout}}",
-        "评分：{{score}}",
-        "做得好：{{praise}}",
-        "明天：{{improvement}}"
+        "今日成果：{{todayOutcome}}",
+        "最大问题：{{biggestIssue}}",
+        "下一步：{{nextStep}}"
       ]
     ],
     "weekly_summary": [

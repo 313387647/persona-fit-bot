@@ -1,0 +1,3 @@
+const { withDb } = require('../db/db');
+function adherence(date) { return withDb(db => { const count = days => db.prepare("SELECT COUNT(DISTINCT date) AS n FROM (SELECT date FROM workouts UNION SELECT date FROM meals UNION SELECT date FROM weight_logs) WHERE date >= date(?, ?)").get(date, `-${days - 1} day`).n; const last = db.prepare('SELECT MAX(date) AS date FROM (SELECT date FROM workouts UNION SELECT date FROM meals UNION SELECT date FROM weight_logs)').get().date; return { days_7: count(7), days_14: count(14), days_30: count(30), interruption_days: last ? Math.max(0, Math.round((new Date(`${date}T12:00:00`) - new Date(`${last}T12:00:00`)) / 86400000)) : null }; }); }
+module.exports = { adherence };

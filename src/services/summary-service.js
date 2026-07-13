@@ -24,7 +24,7 @@ function dailySummary(date, config) {
       calorie_target: targets.calories,
       protein_target_g: targets.protein_g
     };
-    return { ...result, ...gradeDay(result) };
+    return { ...result, ...outcomeSummary(result) };
   });
 }
 
@@ -53,6 +53,19 @@ function gradeDay(summary) {
   else if (calorieDiff != null && summary.calories > summary.calorie_target + 200) improvement = '明天把高热量零食收住，正餐不用极端节食。';
   else if (summary.planned_workout && !summary.workout) improvement = '明天做降级版也行，但别让训练连续断线。';
   return { score: grade, score_value: score, missing, praise, improvement };
+}
+
+function outcomeSummary(summary) {
+  const missing = [];
+  if (summary.weight_kg == null) missing.push('体重');
+  if (!summary.meals) missing.push('饮食');
+  if (summary.planned_workout && !summary.workout) missing.push('训练');
+  const proteinGap = summary.protein_target_g == null ? null : Math.max(0, Math.round(summary.protein_target_g - summary.protein));
+  const calorieHigh = summary.calorie_target != null && summary.calories > summary.calorie_target + 200;
+  const today_outcome = summary.workout ? '完成了训练，执行链没有断。' : summary.meals ? '饮食已有记录，今天仍在掌控中。' : '今天还可以从一件小事重新开始。';
+  const biggest_issue = missing.length ? `缺少：${missing.join('、')}。` : proteinGap > 20 ? `蛋白还差约 ${proteinGap}g。` : calorieHigh ? '热量偏高，明天不需要极端补偿。' : '没有明显短板，保持节奏即可。';
+  const next_step = missing.includes('训练') ? '明天做短版也行，先把出勤接上。' : proteinGap > 20 ? '下一餐优先补一份高蛋白食物。' : missing.length ? `先补一项：${missing[0]}。` : '按原计划休息或训练，不需要额外加码。';
+  return { missing, today_outcome, biggest_issue, next_step };
 }
 
 function weeklySummary(weekStart, config) {
@@ -100,4 +113,4 @@ function databaseSummary() {
   }));
 }
 
-module.exports = { dailySummary, gradeDay, weeklySummary, weekStartFor, databaseSummary };
+module.exports = { dailySummary, gradeDay, outcomeSummary, weeklySummary, weekStartFor, databaseSummary };
