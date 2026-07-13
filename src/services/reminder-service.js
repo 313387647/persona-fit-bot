@@ -22,7 +22,9 @@ function mark(eventType, date, message, status = 'sent') {
 function proactiveNudgeCount(date) {
   return withDb(db => {
     const reminders = db.prepare("SELECT COUNT(*) AS count FROM reminder_logs WHERE logical_date = ? AND status = 'sent'").get(date).count;
-    const followups = db.prepare("SELECT COUNT(*) AS count FROM followup_events WHERE substr(created_at, 1, 10) = ? AND event_type = 'commitment_followup' AND status = 'sent'").get(date).count;
+    // followup_events stores local timestamps; shift them by the same 06:00
+    // rollover used by logicalDate() before assigning a daily nudge budget.
+    const followups = db.prepare("SELECT COUNT(*) AS count FROM followup_events WHERE date(created_at, '-6 hours') = ? AND event_type = 'commitment_followup' AND status = 'sent'").get(date).count;
     return reminders + followups;
   });
 }

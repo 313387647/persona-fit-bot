@@ -51,6 +51,16 @@ const app = require('../src/core/app');
   const followup = withDb(db => ({ event: db.prepare("SELECT status FROM followup_events ORDER BY id DESC LIMIT 1").get(), commitment: db.prepare('SELECT follow_up_count FROM commitments').get() }));
   assert(followup.event.status === 'deferred' && followup.commitment.follow_up_count === 0, 'Deferred follow-ups must not consume a commitment follow-up attempt.');
 
+  resetDb({ confirmed: true });
+  withDb(db => {
+    const commitment = db.prepare("INSERT INTO commitments(commitment_type, target_date, payload_json) VALUES ('workout', '2040-07-13', '{}')").run();
+    const add = db.prepare("INSERT INTO followup_events(commitment_id, event_type, status, created_at) VALUES (?, 'commitment_followup', 'sent', ?)");
+    add.run(commitment.lastInsertRowid, '2040-07-14 05:59:00');
+  });
+  assert(reminders.proactiveNudgeCount('2040-07-13') === 1 && reminders.proactiveNudgeCount('2040-07-14') === 0, 'A 05:59 follow-up must count toward the previous logical day.');
+  withDb(db => db.prepare("INSERT INTO followup_events(commitment_id, event_type, status, created_at) VALUES (1, 'commitment_followup', 'sent', '2040-07-14 06:00:00')").run());
+  assert(reminders.proactiveNudgeCount('2040-07-13') === 1 && reminders.proactiveNudgeCount('2040-07-14') === 1, 'A 06:00 follow-up must count toward the new logical day.');
+
   console.log('P0.6 trust-boundaries test passed.');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 
