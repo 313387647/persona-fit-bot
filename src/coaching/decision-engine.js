@@ -7,7 +7,7 @@ function decide({ understanding, state, config }) {
   const base = { goal: '保持可持续执行', reason: '', options: [], must_include: [], must_avoid: [], follow_up: null };
   if (safety.pain) return { ...base, move: 'recommend_recovery', reason: '用户报告疼痛，先保护恢复，不增加训练量。', options: ['今天休息或轻松步行', '记录疼痛位置与程度'], must_avoid: ['加重量', '高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (safety.high_rpe) return { ...base, move: 'recommend_recovery', reason: '连续两次 RPE 很高，下一次先恢复，不增加训练量。', options: ['恢复日', '轻松步行和睡眠优先'], must_avoid: ['加重量', '加组数'], follow_up: { type: 'checkin', after_hours: 24 } };
-  if (Number(checkin.soreness || 0) >= 7) return { ...base, move: 'recommend_recovery', reason: '酸痛明显，今天不拿恢复去赌训练质量。', options: ['步行和轻拉伸', '明天再评估'], must_avoid: ['腿部高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };
+  if (Number(checkin.soreness || 0) >= 6) return { ...base, move: 'recommend_recovery', reason: '酸痛明显，今天不拿恢复去赌训练质量。', options: ['步行和轻拉伸', '明天再评估'], must_avoid: ['腿部高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (understanding.intent === 'short_workout_request') return { ...base, move: 'offer_short_workout', reason: '可用时间有限，保留高优先级动作更容易持续。', options: [shortPlan(config, state.date, understanding.entities.available_minutes)], follow_up: { type: 'workout_check', after_hours: 3 } };
   if (understanding.intent === 'user_lazy') return { ...base, move: 'offer_short_workout', reason: '今天不想练也可以降级，不需要硬撑完整计划。', options: [shortPlan(config, state.date, 20)], follow_up: { type: 'workout_check', after_hours: 3 } };
   if (understanding.intent === 'user_anxious') return { ...base, move: 'ask_for_missing_context', reason: '先把焦虑缩小为一件可处理的小事。', options: ['告诉我现在最担心的是体重、饮食还是训练'], follow_up: null };

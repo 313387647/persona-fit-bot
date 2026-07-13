@@ -7,7 +7,8 @@ const { setupConfig, loadConfig } = require('../src/utils/config'); const { rese
 (async () => {
   setupConfig(); resetDb({ confirmed: true }); const config = loadConfig();
   let parsed = parseRuleMessage('昨晚只睡了5小时，腿还很酸，今天最多练半小时。'); assert(parsed.intent === 'daily_checkin' && parsed.state_signals.sleep_hours === 5 && parsed.state_signals.soreness === 6 && parsed.state_signals.available_minutes === 30, 'Natural check-in ParseResult is incomplete.');
-  let result = await handleText({ text: '昨晚只睡了5小时，腿还很酸，今天最多练半小时。' }); assert(result.action.executed && withDb(db => db.prepare('SELECT sleep_hours, soreness, available_minutes, notes FROM daily_checkins').get()).sleep_hours === 5, 'Check-in should persist structured values.');
+  let result = await handleText({ text: '昨晚只睡了5小时，腿还很酸，今天最多练半小时。' }); assert(result.action.executed && result.decision.move === 'recommend_recovery' && withDb(db => db.prepare('SELECT sleep_hours, soreness, available_minutes, notes FROM daily_checkins').get()).sleep_hours === 5, 'Obvious soreness should persist structured values and explicitly recommend recovery.');
+  withDb(db => db.prepare('DELETE FROM daily_checkins').run());
   result = await handleText({ text: '今天累死了，不想练。' }); assert(result.decision.move === 'offer_short_workout', 'Fatigue/lazy message should offer a short workout.');
   result = await handleText({ text: '今天加班，只能练20分钟。' }); assert(result.decision.move === 'offer_short_workout' && result.decision.options[0].exercises.length <= 3, '20-minute plan must be priority-cropped.');
   result = await handleText({ text: '膝盖有点刺痛，但今天是腿日。' }); assert(result.decision.move === 'recommend_recovery' && result.decision.must_avoid.includes('加重量'), 'Pain must override leg-day progression.');
