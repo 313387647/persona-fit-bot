@@ -163,6 +163,7 @@ async function handleIncoming(input) {
 async function handleDueFollowups() {
   const config = loadConfig();
   const max = Number(config.persona?.coaching_policy?.follow_up_limit_per_day || 2);
+  const dailyNudgeLimit = Number(config.persona?.coaching_policy?.daily_nudge_limit || 4);
   commitments.expireExhaustedFollowups({ max });
   const due = commitments.dueFollowups({ max });
   const results = [];
@@ -170,6 +171,11 @@ async function handleDueFollowups() {
     if (commitmentSatisfied(commitment)) {
       commitments.completeCommitments(commitment.target_date, commitment.commitment_type);
       results.push({ commitmentId: commitment.id, status: 'completed' });
+      continue;
+    }
+    if (!reminders.canSendProactiveNudge(logicalDate(), dailyNudgeLimit)) {
+      commitments.deferFollowup(commitment.id);
+      results.push({ commitmentId: commitment.id, status: 'deferred', reason: 'daily_nudge_limit' });
       continue;
     }
     const message = followupMessage(commitment);

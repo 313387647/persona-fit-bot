@@ -22,5 +22,12 @@ function markFollowup(id, status, detail = {}) {
   });
 }
 
+function deferFollowup(id, reason = 'daily_nudge_limit') {
+  return withDb(db => {
+    db.prepare("INSERT INTO followup_events(commitment_id, event_type, status, detail_json) VALUES (?, 'commitment_followup', 'deferred', ?)").run(id, JSON.stringify({ reason }));
+    return db.prepare("UPDATE commitments SET next_followup_at = datetime('now','localtime','+3 hours'), updated_at = datetime('now','localtime') WHERE id = ?").run(id);
+  });
+}
+
 function closeCommitment(id, reason = 'user_declined') { return withDb(db => db.prepare("UPDATE commitments SET status = 'closed', refusal_reason = ?, updated_at = datetime('now','localtime') WHERE id = ?").run(reason, id)); }
-module.exports = { completeCommitments, completeWorkoutCommitments, dueFollowups, expireExhaustedFollowups, markFollowup, closeCommitment };
+module.exports = { completeCommitments, completeWorkoutCommitments, dueFollowups, expireExhaustedFollowups, markFollowup, deferFollowup, closeCommitment };

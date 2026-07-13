@@ -3,7 +3,7 @@ const weight = require('../services/weight-service');
 const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
 const { undoLatest } = require('./undo-service');
-const { addDays, localDateTime, weekdayName } = require('../utils/date');
+const { addDays, localDateTime } = require('../utils/date');
 
 function execute({ understanding, date, workoutType, config = {} }) {
   const operation = understanding.write_operation;
@@ -94,8 +94,9 @@ function confirmReschedule(date, config) {
   return withDb(db => {
     const pending = db.prepare("SELECT * FROM plan_adjustments WHERE from_date = ? AND adjustment_type = 'reschedule' AND confirmation_status = 'pending' ORDER BY id DESC LIMIT 1").get(date);
     if (!pending) return { confirmed: false, reason: 'no_pending_reschedule' };
-    const targetType = config['fitness.goal']?.training?.weekly_plan?.[weekdayName(pending.to_date)];
-    if (targetType) return { confirmed: false, reason: 'target_has_training', targetDate: pending.to_date };
+    // Resolve the real target-day plan, including earlier confirmed reschedules.
+    const targetPlan = workouts.todayWorkout(config, pending.to_date);
+    if (targetPlan.type) return { confirmed: false, reason: 'target_has_training', targetDate: pending.to_date, workoutType: targetPlan.type };
     db.prepare("UPDATE plan_adjustments SET confirmation_status = 'confirmed', confirmed_at = datetime('now','localtime') WHERE id = ?").run(pending.id);
     return { adjustmentId: pending.id, confirmed: true, fromDate: pending.from_date, toDate: pending.to_date, workoutType: pending.workout_type };
   });

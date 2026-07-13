@@ -4,6 +4,7 @@
   "max_reply_chars": 500,
   "coaching_policy": {
     "follow_up_limit_per_day": 2,
+    "daily_nudge_limit": 4,
     "prefer_choices": true,
     "allow_playful_nudges": true,
     "strict_after_repeated_miss": false

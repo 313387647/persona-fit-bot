@@ -17,7 +17,8 @@ const workouts = require('../src/services/workout-service');
 (async () => {
   setupConfig(); resetDb({ confirmed: true }); const config = loadConfig(); const today = logicalDate(); const tomorrow = addDays(today, 1);
   let parsed = parseRuleMessage('膝盖疼还能练吗？'); assert(parsed.operation === 'query' && parsed.state_signals.pain === 6, 'Question wording must retain pain signals.');
-  let result = await handleText({ text: '膝盖疼还能练吗？' }); assert(!result.action.executed && result.decision.move === 'recommend_recovery', 'Pain question must not write data and must enter recovery decision.');
+  let result = await handleText({ text: '膝盖疼还能练吗？' }); assert(result.action.type === 'upsert_checkin' && result.decision.move === 'recommend_recovery', 'Pain question must persist a readiness observation and enter recovery decision.');
+  result = await handleText({ text: '今天练什么？' }); assert(result.decision.move === 'recommend_recovery', 'A later plan question must retain the reported pain state.');
 
   resetDb({ confirmed: true });
   result = await handleText({ text: '明天七点去练。' }); const commitment = withDb(db => db.prepare('SELECT * FROM commitments').get());

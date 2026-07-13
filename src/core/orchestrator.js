@@ -40,8 +40,10 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   let state = withSignals(buildCoachingState({ date, config }), understanding.state_signals); const stateBeforeAction = state;
   let action = { executed: false };
   const shouldStageConfirmation = understanding.intent === 'reschedule_request' && Number(understanding.confidence) >= 0.8;
-  if (canWrite(understanding) || shouldStageConfirmation) {
-    action = execute({ understanding, date, workoutType: state.context.workoutType, config });
+  const observation = observationWrite(understanding);
+  const executableUnderstanding = observation || understanding;
+  if (observation || canWrite(understanding) || shouldStageConfirmation) {
+    action = execute({ understanding: executableUnderstanding, date, workoutType: state.context.workoutType, config });
     if (understanding.intent === 'workout_log') completeCommitments(date, 'workout');
     if (understanding.intent === 'weight_log') completeCommitments(date, 'weight');
     events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped' });
@@ -61,6 +63,18 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   if (action.type === 'log_meal_text' || action.type === 'log_meal_image') { forget('pending_meal_text'); forget('pending_meal_image'); }
   await channel.send(reply, channelContext ? { ...config, channels: { ...config.channels, wechat: { ...config.channels.wechat, runtime_context: channelContext } } } : config);
   return { reply, understanding, state, decision, action, correlationId };
+}
+
+// A question can still be a reliable report of today's readiness. Persist only
+// explicitly parsed check-in fields; the query itself never becomes a workout or meal record.
+function observationWrite(understanding) {
+  if (understanding.operation !== 'query' || !Object.keys(understanding.state_signals || {}).length) return null;
+  return {
+    ...understanding,
+    confidence: 0.99,
+    requires_confirmation: false,
+    write_operation: { type: 'upsert_checkin', values: understanding.state_signals }
+  };
 }
 
 function withSignals(state, signals = {}) {
@@ -84,4 +98,4 @@ function continuePendingMeal(text, parsed) {
   if (pending.content.date && parsed.intent === 'chat' && String(text).trim().length >= 2) return makeUnderstanding({ intent: 'meal_log', operation: 'create', confidence: 0.9, entities: { text, meal_type: 'lunch' }, write_operation: { type: 'log_meal_text', text }, source: 'pending_confirmation' });
   return parsed;
 }
-module.exports = { handleText, handleImage, withSignals, imageConfidence };
+module.exports = { handleText, handleImage, withSignals, imageConfidence, observationWrite };

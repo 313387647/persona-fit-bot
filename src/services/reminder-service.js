@@ -19,6 +19,18 @@ function mark(eventType, date, message, status = 'sent') {
   `).run(eventType, date, status, message));
 }
 
+function proactiveNudgeCount(date) {
+  return withDb(db => {
+    const reminders = db.prepare("SELECT COUNT(*) AS count FROM reminder_logs WHERE logical_date = ? AND status = 'sent'").get(date).count;
+    const followups = db.prepare("SELECT COUNT(*) AS count FROM followup_events WHERE substr(created_at, 1, 10) = ? AND event_type = 'commitment_followup' AND status = 'sent'").get(date).count;
+    return reminders + followups;
+  });
+}
+
+function canSendProactiveNudge(date, limit) {
+  return proactiveNudgeCount(date) < Number(limit);
+}
+
 function prepareReminder({ eventType, date, config, context, force = false }) {
   if (!force && alreadySent(eventType, date)) return { skipped: true, scene: 'reminder_duplicate', facts: { eventType, context } };
   if (['pre_workout', 'training_card'].includes(eventType) && !context.isTrainingDay && !force) {
@@ -35,4 +47,4 @@ function finalizeReminder({ eventType, date, message, skipped }) {
   return { skipped, message };
 }
 
-module.exports = { prepareReminder, finalizeReminder, alreadySent, mark };
+module.exports = { prepareReminder, finalizeReminder, alreadySent, mark, proactiveNudgeCount, canSendProactiveNudge };
