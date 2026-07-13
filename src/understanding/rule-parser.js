@@ -19,7 +19,7 @@ function parseRuleMessage(text = '') {
   if (/不想练|不想去|懒得练|不想动|想躺|算了吧|不去了/.test(t)) return understanding({ ...base, intent: 'user_lazy', operation: 'none', confidence: 0.95 });
   if (/焦虑|难受|压力大|崩溃|害怕|内疚|吃多了|胖了怎么办/.test(t)) return understanding({ ...base, intent: 'user_anxious', operation: 'none', confidence: 0.9 });
   if (/已经练完|练完了/.test(t) && /别再提醒|不用再催|别催了/.test(t)) return understanding({ ...base, intent: 'workout_log', operation: 'create', confidence: 0.95, entities: { text: t, rpe: rpe(t) }, write_operation: { type: 'log_workout', text: t, rpe: rpe(t) } });
-  if (/别再提醒|不用再催|别催了/.test(t)) return understanding({ ...base, intent: 'decline_followup', operation: 'update', confidence: 0.98, write_operation: { type: 'close_active_commitments', reason: 'user_declined' } });
+  if (/别再提醒|不用再催|别催了|今天不练了|今天就不练/.test(t)) return understanding({ ...base, intent: 'decline_followup', operation: 'update', confidence: 0.98, write_operation: { type: 'close_active_commitments', reason: 'user_declined' } });
   const signals = stateSignals(t);
   if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, user_state_signals: signals, write_operation: { type: 'upsert_checkin', values: signals } });
   if (/改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t)) return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.9, requires_confirmation: true, write_operation: { type: 'reschedule_training', requested_text: t } });
@@ -34,7 +34,7 @@ function parseRuleMessage(text = '') {
     return understanding({ ...base, intent: 'meal_log', operation: 'create', confidence: vague ? 0.45 : 0.9, entities: { text: t, meal_type: /晚饭|晚餐|dinner/i.test(t) ? 'dinner' : 'lunch' }, write_operation: { type: 'log_meal_text', text: t } });
   }
   if (/练完|训练完成|workout done/i.test(t)) return understanding({ ...base, intent: 'workout_log', operation: 'create', confidence: 0.9, entities: { text: t, rpe: rpe(t) }, write_operation: { type: 'log_workout', text: t, rpe: rpe(t) } });
-  if (/练什么|练啥|今天.*练|训练计划|plan/i.test(t)) return understanding({ ...base, intent: 'ask_plan', operation: 'query', confidence: 0.98 });
+  if (/练什么|练啥|今天\s*(?:练什么|练啥|练哪|做什么)|训练计划|plan/i.test(t)) return understanding({ ...base, intent: 'ask_plan', operation: 'query', confidence: 0.98 });
   return understanding({ ...base, intent: 'chat', operation: 'none', confidence: 0.55, entities: { text: t } });
 }
 

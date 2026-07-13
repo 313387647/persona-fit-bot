@@ -185,6 +185,12 @@ async function handleReminder(eventType, force = false) {
   state.safety = evaluateSafety(state);
   const planned = planReminder({ eventType, state, date });
   if (!planned.send && !force) return `提醒已跳过：${planned.reason}`;
+  if (planned.reason === 'commitment' && !force) {
+    const message = '你之前说今天会训练。现在还方便去吗？\n不方便就直接说改期或今天不练，我会按你的选择调整，不追着催。';
+    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false });
+    await channel.send(result.message, config);
+    return result.message;
+  }
   if (planned.scene === 'recovery_reminder') {
     const message = renderDecision({ decision: planned.decision, state });
     const result = reminders.finalizeReminder({ eventType, date, message, skipped: false });
