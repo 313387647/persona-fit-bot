@@ -1,6 +1,6 @@
 const { withDb } = require('../db/db');
 const { workoutCard } = require('./workout-service');
-const { summaryMessage } = require('./summary-service');
+const { dailySummary, weeklySummary, weekStartFor } = require('./summary-service');
 
 function alreadySent(eventType, date) {
   return withDb(db => Boolean(db.prepare(`
@@ -19,21 +19,20 @@ function mark(eventType, date, message, status = 'sent') {
   `).run(eventType, date, status, message));
 }
 
-function messageFor(eventType, date, config) {
-  if (eventType === 'morning_checkin') return 'Good morning. Log your weight, drink water, then continue the day.';
-  if (eventType === 'lunch') return 'Eating window is open. Record lunch before the details disappear.';
-  if (eventType === 'pre_workout') return 'Training day check-in. Eat light if needed; keep the bar low and show up.';
-  if (eventType === 'training_card') return workoutCard(config, date, true);
-  if (eventType === 'evening_summary') return summaryMessage(date, config);
-  return `Reminder: ${eventType}`;
+function prepareReminder({ eventType, date, config, context, force = false }) {
+  if (!force && alreadySent(eventType, date)) return { skipped: true, scene: 'reminder_duplicate', facts: { eventType, context } };
+  if (['pre_workout', 'training_card'].includes(eventType) && !context.isTrainingDay && !force) {
+    return { skipped: true, scene: 'rest_day', facts: { eventType, context } };
+  }
+  if (eventType === 'training_card') return { skipped: false, scene: 'training_card', facts: { workoutCard: workoutCard(config, date, true), context } };
+  if (eventType === 'evening_summary') return { skipped: false, scene: 'evening_summary', facts: { summary: dailySummary(date, config), context } };
+  if (eventType === 'weekly_summary') return { skipped: false, scene: 'weekly_summary', facts: { summary: weeklySummary(weekStartFor(date), config), context } };
+  return { skipped: false, scene: eventType, facts: { context } };
 }
 
-function sendReminder({ eventType, date, config, force = false }) {
-  if (!force && alreadySent(eventType, date)) return { skipped: true, message: `Skipped duplicate reminder: ${eventType}` };
-  const message = messageFor(eventType, date, config);
-  mark(eventType, date, message);
-  return { skipped: false, message };
+function finalizeReminder({ eventType, date, message, skipped }) {
+  if (!skipped) mark(eventType, date, message);
+  return { skipped, message };
 }
 
-module.exports = { sendReminder, alreadySent, mark, messageFor };
-
+module.exports = { prepareReminder, finalizeReminder, alreadySent, mark };

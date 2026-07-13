@@ -26,6 +26,12 @@
       "event_type": "evening_summary",
       "time": "21:50",
       "enabled": true
+    },
+    {
+      "event_type": "weekly_summary",
+      "day": "Sunday",
+      "time": "10:30",
+      "enabled": true
     }
   ]
 }

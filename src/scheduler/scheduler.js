@@ -9,13 +9,22 @@ function cronExpression(time) {
   return `${minute} ${hour} * * *`;
 }
 
+const WEEKDAYS = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+
+function reminderCron(reminder) {
+  const base = cronExpression(reminder.time);
+  if (!reminder.day) return base;
+  return `${base.slice(0, base.lastIndexOf('*'))}${WEEKDAYS[reminder.day] ?? '*'}`;
+}
+
 function listSchedules(config = loadConfig()) {
   return (config.schedule.reminders || []).map(reminder => ({
     event_type: reminder.event_type,
     time: reminder.time,
     enabled: reminder.enabled !== false,
     training_day_only: Boolean(reminder.training_day_only),
-    cron: cronExpression(reminder.time)
+    day: reminder.day || null,
+    cron: reminderCron(reminder)
   }));
 }
 
@@ -31,7 +40,7 @@ function startScheduler() {
   const jobs = [];
   for (const reminder of config.schedule.reminders || []) {
     if (reminder.enabled === false) continue;
-    const job = cron.schedule(cronExpression(reminder.time), async () => {
+    const job = cron.schedule(reminderCron(reminder), async () => {
       const date = logicalDate();
       if (!shouldRunReminder(reminder, config, date)) {
         logger.reminder('skipped reminder by schedule condition', { event_type: reminder.event_type, date });
@@ -45,5 +54,4 @@ function startScheduler() {
   return jobs;
 }
 
-module.exports = { startScheduler, listSchedules, shouldRunReminder, cronExpression };
-
+module.exports = { startScheduler, listSchedules, shouldRunReminder, cronExpression, reminderCron };

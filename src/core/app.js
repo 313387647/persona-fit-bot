@@ -5,6 +5,7 @@ const { initDb, dbPath, withDb, tableCounts, backupDb, resetDb } = require('../d
 const { route } = require('./intent-router');
 const { render } = require('./response-renderer');
 const { normalizeIncomingPayload } = require('./incoming');
+const { buildContext } = require('./context-builder');
 const weight = require('../services/weight-service');
 const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
@@ -13,6 +14,8 @@ const summary = require('../services/summary-service');
 const exporter = require('../services/export-service');
 const gymMigration = require('../services/gym-migration-service');
 const foodVision = require('../llm/food-vision');
+const llm = require('../llm/client');
+const { polishReply } = require('../llm/reply-polisher');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 
@@ -53,7 +56,8 @@ function doctor({ json = false } = {}) {
     checks.push({ name: 'channel', ok: channelInfo.selected_status.ok || channelInfo.console_available, detail: `${channelInfo.selected}${channelInfo.selected_status.ok ? '' : ' -> console fallback'}` });
     checks.push({ name: 'active_skill', ok: true, detail: config.persona.active_skill });
     checks.push({ name: 'skills', ok: true, detail: `${skills.listSkills().length} installed` });
-    checks.push({ name: 'llm', ok: true, detail: config.llm.enabled ? 'enabled' : 'disabled' });
+    const llmInfo = llm.status(config);
+    checks.push({ name: 'llm', ok: !llmInfo.enabled || llmInfo.configured, detail: llmInfo.enabled ? `${llmInfo.provider}/${llmInfo.model || 'model missing'}` : 'disabled' });
   }
 
   if (json) return JSON.stringify(checks, null, 2);
@@ -102,6 +106,16 @@ function channelStatus() {
   return JSON.stringify(channel.status(config), null, 2);
 }
 
+function llmStatus() {
+  return JSON.stringify(llm.status(loadConfig()), null, 2);
+}
+
+async function testLlm() {
+  const config = loadConfig();
+  const result = await llm.complete({ config, messages: [{ role: 'user', content: '只回复：LLM_OK' }] });
+  return JSON.stringify(result.ok ? { ok: true, provider: result.provider, model: result.model, text: result.text } : result, null, 2);
+}
+
 function validateSkills() {
   return JSON.stringify(skills.validateSkills(), null, 2);
 }
@@ -135,7 +149,7 @@ async function handleIncoming(input) {
         confidence: analysis.confidence,
         note: payload.text || analysis.note
       });
-      const reply = render('meal_logged', facts, config);
+      const reply = render('meal_logged', { ...facts, context: buildContext(date, config) }, config);
       withDb(db => db.prepare(`
         INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
         VALUES (?, ?, ?, ?, ?)
@@ -158,21 +172,32 @@ async function handleIncoming(input) {
 async function handleMessage(text, { channelContext = null } = {}) {
   const config = withRuntimeContext(loadConfig(), channelContext);
   const date = logicalDate();
+  const context = buildContext(date, config);
   const intent = route(text);
-  let reply;
+  let scene;
+  let facts;
   if (intent.type === 'weight_log') {
-    reply = render('weight_logged', weight.logWeight({ date, weightKg: intent.weightKg, note: text }), config);
+    scene = 'weight_logged';
+    facts = { ...weight.logWeight({ date, weightKg: intent.weightKg, note: text }), context };
   } else if (intent.type === 'meal_text') {
-    reply = render('meal_logged', meals.logMeal({ date, mealType: intent.mealType, items: meals.estimateText(intent.text), note: text }), config);
+    scene = 'meal_logged';
+    facts = { ...meals.logMeal({ date, mealType: intent.mealType, items: meals.estimateText(intent.text), note: text }), context };
   } else if (intent.type === 'workout_done') {
-    reply = render('workout_logged', workouts.logWorkout({ date, workoutType: null, exercises: intent.exercises, rpe: intent.rpe, notes: text }), config);
+    scene = 'workout_logged';
+    facts = { ...workouts.logWorkout({ date, workoutType: context.workoutType, exercises: intent.exercises, rpe: intent.rpe, notes: text }), context };
   } else if (intent.type === 'ask_plan') {
-    reply = render('training_card', { workoutCard: workouts.workoutCard(config, date, true) }, config);
+    scene = 'training_card';
+    facts = { workoutCard: workouts.workoutCard(config, date, true), context };
   } else if (['user_lazy', 'user_anxious', 'casual_greeting', 'chat'].includes(intent.type)) {
-    reply = render(intent.type, { text }, config);
+    scene = intent.type;
+    facts = { text, context };
   } else {
-    reply = render('chat', { text }, config);
+    scene = 'chat';
+    facts = { text, context };
   }
+  const draft = render(scene, facts, config);
+  const polished = await polishReply({ scene, draft, userText: text, facts, config });
+  const reply = polished.text;
   withDb(db => db.prepare(`
     INSERT INTO chat_events(direction, event_type, text, parsed_intent)
     VALUES (?, ?, ?, ?)
@@ -183,7 +208,11 @@ async function handleMessage(text, { channelContext = null } = {}) {
 
 async function handleReminder(eventType, force = false) {
   const config = loadConfig();
-  const result = reminders.sendReminder({ eventType, date: logicalDate(), config, force });
+  const date = logicalDate();
+  const context = buildContext(date, config);
+  const prepared = reminders.prepareReminder({ eventType, date, config, context, force });
+  const message = render(prepared.scene, prepared.facts, config);
+  const result = reminders.finalizeReminder({ eventType, date, message, skipped: prepared.skipped });
   await channel.send(result.message, config);
   return result.message;
 }
@@ -203,4 +232,4 @@ function imageFailureReply(status) {
   return '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, startChannelListener, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, startChannelListener, skills, dbPath };

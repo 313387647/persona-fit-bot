@@ -98,15 +98,15 @@
     "user_lazy": [
       [
         "可以不想练，但不能直接消失。",
-        "降级版：先去健身房，做完前三个动作就算赢。"
+        "{{lazyAction}}"
       ],
       [
         "今天没电也没关系。",
-        "先换衣服出门，到了再决定做多少，别让沙发替你决定。"
+        "{{lazyAction}}"
       ],
       [
         "不要求你燃起来。",
-        "只要求你别断线：热身 10 分钟，再决定要不要继续。"
+        "{{lazyAction}}"
       ]
     ],
     "user_anxious": [
@@ -125,9 +125,75 @@
     ],
     "training_card": [
       [
-        "今天的训练卡在这，别和沙发谈恋爱：",
+        "训练卡到，别和沙发谈恋爱：",
         "{{workoutCard}}",
         "练完按「动作 + 重量 + RPE」回我。"
+      ]
+    ],
+    "morning_checkin": [
+      [
+        "早。{{weekday}}，该开机了。",
+        "{{weightPrompt}}",
+        "{{trainingStatus}}先喝 300ml 水。"
+      ],
+      [
+        "起床，猫猫来收晨间数据。",
+        "{{weightPrompt}}",
+        "{{trainingStatus}}"
+      ]
+    ],
+    "lunch": [
+      [
+        "进食窗口开了。",
+        "午饭先拍再吃，猫猫今天盯热量和蛋白。",
+        "{{mealPrompt}}"
+      ],
+      [
+        "十二点，开饭。",
+        "先给餐食留个记录，别等吃完只剩一句「差不多」。"
+      ]
+    ],
+    "pre_workout": [
+      [
+        "下班前报到。{{trainingStatus}}",
+        "饿了就吃点轻的，别空腹硬顶；也别和沙发对视太久。"
+      ],
+      [
+        "训前提醒到。",
+        "今天不要求热血沸腾，只要求按时出现。"
+      ]
+    ],
+    "evening_summary": [
+      [
+        "晚间收尾 · {{date}}",
+        "体重：{{summaryWeight}}",
+        "热量：约 {{summaryCalories}} / {{calorieTarget}} kcal",
+        "蛋白：约 {{summaryProtein}} / {{proteinTarget}}g",
+        "训练：{{summaryWorkout}}",
+        "评分：{{score}}",
+        "做得好：{{praise}}",
+        "明天：{{improvement}}"
+      ]
+    ],
+    "weekly_summary": [
+      [
+        "本周复盘 · {{weekStart}}",
+        "体重：{{weeklyWeight}}",
+        "训练：{{weeklyWorkout}}",
+        "饮食：{{weeklyNutrition}}",
+        "下周：{{weeklyNext}}"
+      ]
+    ],
+    "reminder_duplicate": [
+      [
+        "{{eventLabel}}今天已经发过了。",
+        "猫猫不重复轰炸，你按原计划做就行。"
+      ]
+    ],
+    "rest_day": [
+      [
+        "今天是休息日，训练提醒跳过。",
+        "散步、拉伸、早点睡，恢复也算正经任务。"
       ]
     ]
   }

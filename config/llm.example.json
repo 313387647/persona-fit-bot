@@ -1,9 +1,18 @@
 {
   "enabled": false,
-  "provider": "",
+  "provider": "openai_compatible",
   "base_url": "",
   "api_key_env": "LLM_API_KEY",
   "model": "",
+  "timeout_ms": 12000,
+  "temperature": 0.65,
+  "max_tokens": 240,
+  "polish_scenes": [
+    "chat",
+    "casual_greeting",
+    "user_lazy",
+    "user_anxious"
+  ],
   "food_vision": {
     "enabled": false,
     "provider": "",

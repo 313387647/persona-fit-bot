@@ -14,10 +14,8 @@ function workoutCard(config, date, fallback = true) {
   }
   if (!workout.type) return 'No planned workout today.';
   return [
-    `Today ${workout.type}:`,
+    workout.type,
     ...workout.exercises.map((exercise, index) => `${index + 1}. ${exercise.name} ${exercise.target}`),
-    '',
-    'Report back with exercises + RPE.'
   ].join('\n');
 }
 

@@ -5,6 +5,7 @@ const env = {
   ...process.env,
   PERSONA_FIT_DB_PATH: path.join('tmp', 'persona-test.db'),
   PERSONA_FIT_CHANNEL: 'console',
+  PERSONA_FIT_LLM: 'off',
   PERSONA_FIT_ACTIVE_SKILL: 'catgirl-fitness'
 };
 
@@ -41,6 +42,6 @@ assert(weight.includes('97.8kg'), 'Weight reply lost its fact.');
 assert(meal.includes('950 kcal') && meal.includes('蛋白 48g'), 'Meal reply lost nutrition facts.');
 assert(workout.includes('RPE 8'), 'Workout reply lost RPE.');
 assert(!weight.startsWith('猫猫：'), 'Replies should not always use a label prefix.');
-assert(plan.includes('Today Upper A'), 'Training-plan question should return the workout card.');
+assert(plan.includes('Upper A'), 'Training-plan question should return the workout card.');
 assert(lazy !== greeting && anxious !== lazy, 'Different chat scenes should not reuse one generic reply.');
 assert(!lazy.includes('Today Upper A') && /不想练|没电|不要求/.test(lazy), 'Lazy message should use the user_lazy scene, not a training card.');

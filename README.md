@@ -34,6 +34,11 @@ Without WeChat configuration, replies go to console.
 - `npm run test:incoming`: test generic incoming-message wrappers.
 - `npm run test:vision`: run the virtual-user image-recording flow with the deterministic food-vision mock.
 - `npm run test:persona`: validate Skill-owned reply templates and WeChat line layout.
+- `npm run test:state`: validate SQLite-backed state-aware coaching context.
+- `npm run test:llm`: validate the optional LLM adapter and deterministic fallback without network access.
+- `npm run test:all`: run the complete isolated suite.
+- `npm run test:llm-live`: call the configured LLM with a temporary database and Console channel.
+- `npm run test:wechat-live`: send one virtual-user reply through the real configured WeChat channel while keeping data in `tmp/`.
 - `npm run test:reminder`: test reminder rendering.
 - `npm run test:smoke`: run the full local smoke test against `tmp/smoke-test.db`.
 - `npm run db:counts`: print SQLite table counts.
@@ -62,6 +67,7 @@ Without WeChat configuration, replies go to console.
 - Each skill owns `SKILL.md` plus optional `skill.json` metadata.
 
 See [food vision setup](docs/food-vision.md) for the optional image adapter and its development-only mock.
+See [optional LLM setup](docs/llm.md) for OpenAI-compatible reply polishing and the GYM MiMo migration command.
 
 ## Test Isolation
 

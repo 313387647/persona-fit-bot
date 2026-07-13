@@ -57,6 +57,8 @@ async function main() {
   else if (cmd === 'config' && args[0] === 'validate') console.log(app.validate());
   else if (cmd === 'channel' && args[0] === 'test') console.log(await app.testChannel());
   else if (cmd === 'channel' && args[0] === 'status') console.log(app.channelStatus());
+  else if (cmd === 'llm' && args[0] === 'status') console.log(app.llmStatus());
+  else if (cmd === 'llm' && args[0] === 'test') console.log(await app.testLlm());
   else if (cmd === 'schedule' && args[0] === 'list') {
     const { listSchedules } = require('./scheduler/scheduler');
     console.log(JSON.stringify(listSchedules(), null, 2));
@@ -68,7 +70,7 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else if (cmd === 'migrate' && args[0] === 'gym') console.log(app.migrateGym(valueAfter(args, '--source'), { confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, incoming, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
+    console.log('Commands: setup, doctor, start, init-db, message, incoming, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, llm status/test, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
     process.exitCode = cmd ? 1 : 0;
   }
 }

@@ -18,7 +18,7 @@
 | 微信 iLink Bot | 可用 | 内置本地长轮询 adapter，已经过真实收发验证。 |
 | 通用命令式微信 adapter | 可用 | 可对接 Clawbot、wechat-acp 或任意可执行发送脚本。 |
 | Console 回退 | 可用 | 没有配置渠道或渠道失败时，输出到终端。 |
-| LLM 文本对话 | 预留 | 当前 `src/llm/client.js` 只保留启用状态接口，不会调用任何模型。 |
+| LLM 文本对话 | 可选可用 | 支持 OpenAI-compatible API，仅润色聊天和情绪场景；失败自动回退本地模板。 |
 | 真实图片下载/视觉识别 | 预留 | 渠道必须先提供可读本地图片路径；iLink 若只给远程媒体，需要再实现下载层。 |
 
 ## 2. 产品工作方式
@@ -275,7 +275,9 @@ Console 是零配置默认值：
 
 当前状态必须看清：
 
-- 通用 LLM client 目前只有启用状态检测，不会发起模型请求。
+- 通用 LLM client 已支持 OpenAI-compatible `/chat/completions`。
+- 默认只润色 `chat`、`casual_greeting`、`user_lazy`、`user_anxious`，不参与记录、计算、训练计划和提醒调度。
+- LLM 超时、HTTP 失败、空响应或修改数字时，系统自动使用本地 Skill 模板。
 - 食物视觉 adapter 仅内置开发 Mock；未内置 OpenAI、Claude、Gemini 或其他真实 provider。
 - `food_vision.provider = "mock"` 只应用于开发，回复会明确写为“测试模拟识别”。
 - 使用环境变量 `PERSONA_FIT_FOOD_VISION=mock` 可临时启用 Mock，而不修改本机配置。
@@ -290,6 +292,9 @@ Console 是零配置默认值：
 | `npm run start` | 启动常驻渠道监听和 Node scheduler。 |
 | `npm run channel:status` | 查看当前渠道是否有效，最先用于排查渠道问题。 |
 | `npm run channel:test` | 通过当前渠道发送固定健康检查消息；iLink 需已有入站上下文。 |
+| `npm run llm:status` | 检查 LLM 是否启用、配置是否齐全，不显示密钥。 |
+| `npm run llm:test` | 调用当前 LLM 做最小健康测试。 |
+| `npm run migrate:gym-api -- --source ../GYM/.env` | 安全迁移旧 GYM 的 MiMo 本机配置。 |
 | `npm run schedule:list` | 显示提醒与 cron 表达式。 |
 | `node src/index.js message "97.8"` | 终端模拟文字消息。 |
 | `node src/index.js reminder evening_summary --force` | 手动发送某类提醒，忽略当日去重。 |
@@ -596,6 +601,8 @@ node src/index.js migrate gym --source ../GYM/gym_coach.db --yes
 | `test:vision` | 虚拟用户、Mock 图片、宏量营养、训练、四类提醒、iLink 图片字段提取。 |
 | `test:reminder` | 四类提醒和重复提醒跳过。 |
 | `test:smoke` | 配置、Console、Skill、导入导出、旧 GYM 迁移。 |
+| `test:state` | 训练日、休息日、缺记录与晚间评分的状态感知。 |
+| `test:llm` | 假 provider、数字保真与失败回退。 |
 
 建议每次修改后执行：
 

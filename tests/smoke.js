@@ -7,6 +7,7 @@ const wechat = require('../src/channels/wechat');
 const testDb = path.join('tmp', 'smoke-test.db');
 process.env.PERSONA_FIT_DB_PATH = testDb;
 process.env.PERSONA_FIT_CHANNEL = 'console';
+process.env.PERSONA_FIT_LLM = 'off';
 
 function run(cmd) {
   const output = execFileSync(cmd, { shell: true, encoding: 'utf8', env: process.env }).trim();

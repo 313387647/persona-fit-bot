@@ -9,6 +9,7 @@ const env = {
   ...process.env,
   PERSONA_FIT_DB_PATH: path.join('tmp', 'phase2-virtual-user.db'),
   PERSONA_FIT_CHANNEL: 'console',
+  PERSONA_FIT_LLM: 'off',
   PERSONA_FIT_FOOD_VISION: 'mock'
 };
 
@@ -34,10 +35,10 @@ assertIncludes(run(`node src/index.js incoming ${JSON.stringify(fixture.events.w
 const imagePayload = JSON.stringify({ type: 'image', ...fixture.events.meal_photo });
 assertIncludes(run(`node src/index.js incoming --json '${imagePayload}'`), '测试模拟识别');
 assertIncludes(run(`node src/index.js message ${JSON.stringify(fixture.events.workout)}`), 'RPE 7');
-assertIncludes(run('node src/index.js reminder morning_checkin --force'), 'Good morning');
-assertIncludes(run('node src/index.js reminder lunch --force'), 'Eating window');
-assertIncludes(run('node src/index.js reminder training_card --force'), 'Today');
-assertIncludes(run('node src/index.js reminder evening_summary --force'), 'Summary');
+assertIncludes(run('node src/index.js reminder morning_checkin --force'), '体重已记录');
+assertIncludes(run('node src/index.js reminder lunch --force'), '进食窗口');
+assertIncludes(run('node src/index.js reminder training_card --force'), 'Upper A');
+assertIncludes(run('node src/index.js reminder evening_summary --force'), '晚间收尾');
 
 const db = new Database(path.join('tmp', 'phase2-virtual-user.db'), { readonly: true });
 const meal = db.prepare('SELECT source, confidence, estimated_calories, estimated_protein_g FROM meals ORDER BY id DESC LIMIT 1').get();

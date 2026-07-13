@@ -1,7 +1,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const env = { ...process.env, PERSONA_FIT_DB_PATH: path.join('tmp', 'message-test.db'), PERSONA_FIT_CHANNEL: 'console' };
+const env = { ...process.env, PERSONA_FIT_DB_PATH: path.join('tmp', 'message-test.db'), PERSONA_FIT_CHANNEL: 'console', PERSONA_FIT_LLM: 'off' };
 
 function run(cmd) {
   const output = execFileSync(cmd, { shell: true, encoding: 'utf8', env }).trim();
