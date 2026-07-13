@@ -50,6 +50,11 @@ function startScheduler() {
     }, { timezone: config.app.timezone || 'Asia/Shanghai' });
     jobs.push({ reminder, job });
   }
+  const followupJob = cron.schedule('*/5 * * * *', async () => {
+    try { await app.handleDueFollowups(); }
+    catch (error) { logger.error('commitment follow-up failed', { error: error.message }); }
+  }, { timezone: config.app.timezone || 'Asia/Shanghai' });
+  jobs.push({ reminder: { event_type: 'commitment_followup', interval: '5m' }, job: followupJob });
   console.log(`Scheduler started with ${jobs.length} job(s). Press Ctrl+C to stop.`);
   return jobs;
 }

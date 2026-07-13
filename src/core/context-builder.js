@@ -1,5 +1,6 @@
 const { withDb } = require('../db/db');
 const { weekdayName } = require('../utils/date');
+const { todayWorkout } = require('../services/workout-service');
 
 function buildContext(date, config) {
   return withDb(db => {
@@ -14,13 +15,15 @@ function buildContext(date, config) {
     const workout = db.prepare('SELECT workout_type, rpe, status FROM workouts WHERE date = ? ORDER BY id DESC LIMIT 1').get(date);
     const recentMealDays = db.prepare("SELECT COUNT(DISTINCT date) AS count FROM meals WHERE date >= date(?, '-1 day') AND date <= ?").get(date, date).count;
     const weekday = weekdayName(date);
-    const workoutType = config['fitness.goal']?.training?.weekly_plan?.[weekday] || null;
+    const plannedWorkout = todayWorkout(config, date);
+    const workoutType = plannedWorkout.type;
     const targets = config['fitness.goal']?.nutrition_targets || {};
     return {
       date,
       weekday,
       isTrainingDay: Boolean(workoutType),
       workoutType,
+      plannedWorkout,
       todayWeight: todayWeight?.weight_kg ?? null,
       lastWeight: lastWeight || null,
       daysSinceWeight: lastWeight ? daysBetween(lastWeight.date, date) : null,

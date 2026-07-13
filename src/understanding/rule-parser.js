@@ -1,10 +1,11 @@
 const { understanding } = require('./schemas');
+const { parseTemporalReference } = require('../utils/date');
 
 function parseRuleMessage(text = '') {
   const t = String(text).trim();
-  const base = { entities: {}, user_state_signals: {} };
+  const signals = stateSignals(t);
+  const base = { entities: {}, user_state_signals: signals };
   if (!t) return understanding({ ...base, intent: 'unknown', confidence: 0.1 });
-  if (/(?:怎么|如何|为啥|为什么|吗[？?]?|[？?])/.test(t)) return understanding({ ...base, intent: /卧推|深蹲|硬拉|动作/.test(t) ? 'exercise_question' : 'query', operation: 'query', confidence: 0.98 });
 
   const correction = t.match(/刚才(?:的)?(?:不是|不对)[^，,。]*?(鸡腿饭|鸡肉饭|鸡肉|鸡腿)[，,，。\s]*(?:是|改成|应该是)?\s*(牛肉饭|牛肉|[^，,。]{2,20})/);
   if (correction) return understanding({ ...base, intent: 'meal_correction', operation: 'correct', confidence: 0.96, entities: { from: correction[1], to: correction[2] }, write_operation: { type: 'correct_latest_meal', replacement: correction[2] } });
@@ -14,22 +15,33 @@ function parseRuleMessage(text = '') {
   const rpeCorrection = t.match(/(?:刚才|上一条)?.*?(?:训练)?.*?RPE\s*(?:改成|改为)\s*(\d{1,2})/i);
   if (rpeCorrection) return understanding({ ...base, intent: 'workout_rpe_correction', operation: 'correct', confidence: 0.95, entities: { rpe: Number(rpeCorrection[1]) }, write_operation: { type: 'correct_latest_workout_rpe', rpe: Number(rpeCorrection[1]) } });
 
+  if (/改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t)) {
+    const temporal = parseTemporalReference(t, { commitmentType: 'workout' });
+    return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.94, requires_confirmation: true, entities: { text: t, ...temporal }, write_operation: { type: 'stage_reschedule', requested_text: t, ...temporal } });
+  }
+  if (/已经练完|练完了/.test(t) && /别再提醒|不用再催|别催了/.test(t)) return understanding({ ...base, intent: 'workout_log', operation: 'create', confidence: 0.95, entities: { text: t, rpe: rpe(t) }, write_operation: { type: 'log_workout', text: t, rpe: rpe(t) } });
+  if (/别再提醒|不用再催|别催了|今天不练了|今天就不练/.test(t)) return understanding({ ...base, intent: 'decline_followup', operation: 'update', confidence: 0.98, write_operation: { type: 'close_active_commitments', reason: 'user_declined', commitment_type: 'workout' } });
+
+  if (/(?:怎么|如何|为啥|为什么|吗[？?]?|[？?])/.test(t)) {
+    const intent = /卧推|深蹲|硬拉|动作/.test(t) ? 'exercise_question' : /练什么|练啥|训练计划|plan/i.test(t) ? 'ask_plan' : 'query';
+    return understanding({ ...base, intent, operation: 'query', confidence: 0.98 });
+  }
+
   const minutes = t.match(/(?:只有|大概|约)?\s*(\d{1,3})\s*分钟/);
-  if (/加班|没时间|赶时间|只有.*分钟/.test(t) && minutes) return understanding({ ...base, intent: 'short_workout_request', operation: 'query', confidence: 0.95, entities: { available_minutes: Number(minutes[1]) }, user_state_signals: { available_minutes: Number(minutes[1]), work_stress: 7 } });
+  if (/加班|没时间|赶时间|只有.*分钟/.test(t) && minutes) return understanding({ ...base, intent: 'short_workout_request', operation: 'query', confidence: 0.95, entities: { available_minutes: Number(minutes[1]) }, user_state_signals: { ...signals, available_minutes: Number(minutes[1]), work_stress: 7 } });
+  if (/累死|累爆|精疲力竭|身体很累/.test(t)) return understanding({ ...base, intent: 'user_fatigued', operation: 'none', confidence: 0.9, user_state_signals: { ...signals, energy: Math.min(Number(signals.energy || 5), 2), notes: t } });
   if (/不想练|不想去|懒得练|不想动|想躺|算了吧|不去了/.test(t)) return understanding({ ...base, intent: 'user_lazy', operation: 'none', confidence: 0.95 });
   if (/焦虑|难受|压力大|崩溃|害怕|内疚|吃多了|胖了怎么办/.test(t)) return understanding({ ...base, intent: 'user_anxious', operation: 'none', confidence: 0.9 });
-  if (/已经练完|练完了/.test(t) && /别再提醒|不用再催|别催了/.test(t)) return understanding({ ...base, intent: 'workout_log', operation: 'create', confidence: 0.95, entities: { text: t, rpe: rpe(t) }, write_operation: { type: 'log_workout', text: t, rpe: rpe(t) } });
-  if (/别再提醒|不用再催|别催了|今天不练了|今天就不练/.test(t)) return understanding({ ...base, intent: 'decline_followup', operation: 'update', confidence: 0.98, write_operation: { type: 'close_active_commitments', reason: 'user_declined' } });
-  const signals = stateSignals(t);
-  if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, user_state_signals: signals, write_operation: { type: 'upsert_checkin', values: signals } });
-  if (/改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t)) return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.9, requires_confirmation: true, write_operation: { type: 'reschedule_training', requested_text: t } });
-  if (!/可能|尽量|看情况/.test(t) && /(?:我)?(?:今晚|明早|明天|晚点|\d{1,2}点|[一二三四五六七八九十]点).*(?:去练|去健身房|训练|锻炼|记录|称重|补训练)/.test(t)) {
+
+  if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, write_operation: { type: 'upsert_checkin', values: signals } });
+  if (!/可能|尽量|看情况/.test(t) && /(?:我)?(?:今晚|明早|明天|后天|晚点|\d{1,2}点|[一二三四五六七八九十]点).*(?:去练|去健身房|训练|锻炼|记录|称重|补训练)/.test(t)) {
     const type = /称重/.test(t) ? 'weight' : /记录/.test(t) ? 'record' : 'workout';
-    return understanding({ ...base, intent: 'commitment', operation: 'create', confidence: 0.9, entities: { text: t, commitment_type: type }, write_operation: { type: 'create_commitment', commitment_type: type, text: t } });
+    const temporal = parseTemporalReference(t, { commitmentType: type });
+    return understanding({ ...base, intent: 'commitment', operation: 'create', confidence: 0.94, entities: { text: t, commitment_type: type, ...temporal }, write_operation: { type: 'create_commitment', commitment_type: type, text: t, ...temporal } });
   }
   const weight = t.match(/^(?:体重|今天|早上)?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|公斤)?$/i);
   if (weight) return understanding({ ...base, intent: 'weight_log', operation: 'create', confidence: 0.99, entities: { weight_kg: Number(weight[1]) }, write_operation: { type: 'log_weight', weight_kg: Number(weight[1]) } });
-  if (/^(?:午饭|晚饭|晚餐|早餐|我吃了|吃了|lunch|dinner)[:：\s]/i.test(t)) {
+  if (/^(?:午饭|晚饭|晚餐|早餐|我吃了|吃了|lunch|dinner)(?:[:：\s]|点东西|一些|一点)/i.test(t)) {
     const vague = /^(?:吃了|午饭|晚饭)\s*(?:点东西|一些|一点)?[。！!]?$/.test(t);
     return understanding({ ...base, intent: 'meal_log', operation: 'create', confidence: vague ? 0.45 : 0.9, entities: { text: t, meal_type: /晚饭|晚餐|dinner/i.test(t) ? 'dinner' : 'lunch' }, write_operation: { type: 'log_meal_text', text: t } });
   }

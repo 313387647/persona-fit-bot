@@ -23,6 +23,7 @@ const { buildCoachingState } = require('../state/coaching-state-service');
 const { evaluateSafety } = require('../coaching/safety-policy');
 const { planReminder } = require('../reminders/reminder-planner');
 const { renderDecision } = require('../persona/persona-renderer');
+const commitments = require('../memory/commitment-service');
 
 async function setup() {
   const created = setupConfig();
@@ -144,23 +145,8 @@ async function handleIncoming(input) {
       config: config.llm?.food_vision || {}
     });
     if (analysis.ok) {
-      const date = logicalDate();
-      const facts = meals.logMeal({
-        date,
-        mealType: meals.inferMealType(payload.text),
-        source: analysis.source,
-        imagePath: payload.image_path,
-        items: analysis.items,
-        confidence: analysis.confidence,
-        note: payload.text || analysis.note
-      });
-      const reply = render('meal_logged', { ...facts, context: buildContext(date, config) }, config);
-      withDb(db => db.prepare(`
-        INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
-        VALUES (?, ?, ?, ?, ?)
-      `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', provider: analysis.provider, confidence: analysis.confidence })));
-      await channel.send(reply, config);
-      return { reply, actions: [{ type: 'meal_logged', source: analysis.source, confidence: analysis.confidence }], payload };
+      const result = await orchestrator.handleImage({ text: payload.text || '', imagePath: payload.image_path, analysis, channelContext: payload.channel_context });
+      return { reply: result.reply, actions: [{ type: result.action.type || 'meal_image_processed', source: analysis.source, confidence: analysis.confidence, pending_confirmation: result.understanding.requires_confirmation }], payload };
     }
     const reply = imageFailureReply(analysis.status);
     withDb(db => db.prepare(`
@@ -172,6 +158,41 @@ async function handleIncoming(input) {
   }
   const reply = await handleMessage(payload.text || '', { channelContext: payload.channel_context });
   return { reply, actions: [{ type: 'message_handled' }], payload };
+}
+
+async function handleDueFollowups() {
+  const config = loadConfig();
+  const max = Number(config.persona?.coaching_policy?.follow_up_limit_per_day || 2);
+  commitments.expireExhaustedFollowups({ max });
+  const due = commitments.dueFollowups({ max });
+  const results = [];
+  for (const commitment of due) {
+    if (commitmentSatisfied(commitment)) {
+      commitments.completeCommitments(commitment.target_date, commitment.commitment_type);
+      results.push({ commitmentId: commitment.id, status: 'completed' });
+      continue;
+    }
+    const message = followupMessage(commitment);
+    commitments.markFollowup(commitment.id, 'sent', { message });
+    withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent) VALUES ('out', 'commitment_followup', ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id })));
+    await channel.send(message, config);
+    results.push({ commitmentId: commitment.id, status: 'sent', message });
+  }
+  return results;
+}
+
+function commitmentSatisfied(commitment) {
+  return withDb(db => {
+    if (commitment.commitment_type === 'workout') return Boolean(db.prepare('SELECT id FROM workouts WHERE date = ? LIMIT 1').get(commitment.target_date));
+    if (commitment.commitment_type === 'weight') return Boolean(db.prepare('SELECT id FROM weight_logs WHERE date = ? LIMIT 1').get(commitment.target_date));
+    return Boolean(db.prepare('SELECT id FROM meals WHERE date = ? LIMIT 1').get(commitment.target_date));
+  });
+}
+
+function followupMessage(commitment) {
+  if (commitment.commitment_type === 'weight') return '你之前说今天会称重。还没来得及也没关系，明早补一次就行；要改时间直接告诉我。';
+  if (commitment.commitment_type === 'record') return '你之前说会补记录。现在方便补一条吗？不方便就改时间，我不会追着催。';
+  return '你之前说会去训练。现在还方便吗？可以做短版、改期，或者今天恢复，直接选一个就行。';
 }
 
 async function handleMessage(text, { channelContext = null } = {}) {
@@ -220,4 +241,4 @@ function imageFailureReply(status) {
   return '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, startChannelListener, skills, dbPath };
+module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, handleDueFollowups, startChannelListener, skills, dbPath };

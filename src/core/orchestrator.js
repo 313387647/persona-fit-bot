@@ -1,14 +1,87 @@
-const crypto = require('crypto'); const { logicalDate } = require('../utils/date'); const { loadConfig } = require('../utils/config'); const { canWrite, needsClarification } = require('../understanding/confidence-policy'); const { parseMessage } = require('../understanding/parse-message'); const { execute } = require('../actions/action-executor'); const { buildCoachingState } = require('../state/coaching-state-service'); const { evaluateSafety } = require('../coaching/safety-policy'); const { decide } = require('../coaching/decision-engine'); const { validateDecision } = require('../coaching/decision-validator'); const { renderDecision } = require('../persona/persona-renderer'); const events = require('../services/event-log-service'); const { remember } = require('../memory/conversation-memory-service'); const { completeWorkoutCommitments } = require('../memory/commitment-service'); const channel = require('../channels');
+const crypto = require('crypto');
+const { logicalDate } = require('../utils/date');
+const { loadConfig } = require('../utils/config');
+const { canWrite, needsClarification } = require('../understanding/confidence-policy');
+const { understanding: makeUnderstanding } = require('../understanding/schemas');
+const { parseMessage } = require('../understanding/parse-message');
+const { execute } = require('../actions/action-executor');
+const { buildCoachingState } = require('../state/coaching-state-service');
+const { evaluateSafety } = require('../coaching/safety-policy');
+const { decide } = require('../coaching/decision-engine');
+const { validateDecision } = require('../coaching/decision-validator');
+const { renderDecision } = require('../persona/persona-renderer');
+const events = require('../services/event-log-service');
+const { remember, relevant, forget } = require('../memory/conversation-memory-service');
+const { completeCommitments } = require('../memory/commitment-service');
+const channel = require('../channels');
 
 async function handleText({ text, channelContext = null } = {}) {
-  const config = loadConfig(); const date = logicalDate(); const correlationId = crypto.randomUUID();
-  const understanding = await parseMessage({ text, config }); events.recordChat({ direction: 'in', eventType: 'message', text, parsedIntent: understanding }); events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding });
-  let state = buildCoachingState({ date, config }); state.safety = evaluateSafety(state); const stateBeforeAction = state;
-  let action = { executed: false }; if (canWrite(understanding)) { action = execute({ understanding, date, workoutType: state.context.workoutType, config }); if (understanding.intent === 'workout_log') completeWorkoutCommitments(date); events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped' }); state = buildCoachingState({ date, config }); state.interruption_days_before_action = stateBeforeAction.interruption_days; state.had_active_workout_commitment = stateBeforeAction.active_commitment?.commitment_type === 'workout'; state.safety = evaluateSafety(state); }
-  let decision = needsClarification(understanding) ? { goal: '避免误记', move: 'ask_for_missing_context', reason: '识别置信度不足，先确认再写入。', options: [], must_include: ['确认食物或数值'], must_avoid: ['写入数据库'], follow_up: null } : decide({ understanding, state, config });
-  const checked = validateDecision(decision, state.safety); decision = checked.decision; events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety } });
-  const reply = renderDecision({ decision, state, action, understanding }); events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move } }); events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision } }); remember('latest_interaction', 'interaction', { intent: understanding.intent, decision: decision.move }, date);
+  const config = loadConfig();
+  const parsed = await parseMessage({ text, config });
+  return handleUnderstanding({ text, channelContext, config, understanding: continuePendingMeal(text, parsed) });
+}
+
+async function handleImage({ text = '', imagePath, analysis, channelContext = null } = {}) {
+  const config = loadConfig();
+  const confidence = imageConfidence(analysis.confidence);
+  const parsed = makeUnderstanding({
+    intent: 'meal_photo', operation: 'create', confidence,
+    entities: { text, meal_type: /晚饭|晚餐|dinner/i.test(text) ? 'dinner' : 'lunch', image_path: imagePath, vision_confidence: analysis.confidence },
+    write_operation: { type: 'log_meal_image', meal_type: /晚饭|晚餐|dinner/i.test(text) ? 'dinner' : 'lunch', source: analysis.source, image_path: imagePath, items: analysis.items, confidence: analysis.confidence, note: text || analysis.note },
+    requires_confirmation: confidence < 0.8, source: 'vision'
+  });
+  return handleUnderstanding({ text, imagePath, channelContext, config, understanding: parsed, eventType: 'image' });
+}
+
+async function handleUnderstanding({ text, imagePath = null, channelContext = null, config, understanding, eventType = 'message' }) {
+  const date = logicalDate(); const correlationId = crypto.randomUUID();
+  events.recordChat({ direction: 'in', eventType, text, imagePath, parsedIntent: understanding });
+  events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding });
+  let state = withSignals(buildCoachingState({ date, config }), understanding.state_signals); const stateBeforeAction = state;
+  let action = { executed: false };
+  const shouldStageConfirmation = understanding.intent === 'reschedule_request' && Number(understanding.confidence) >= 0.8;
+  if (canWrite(understanding) || shouldStageConfirmation) {
+    action = execute({ understanding, date, workoutType: state.context.workoutType, config });
+    if (understanding.intent === 'workout_log') completeCommitments(date, 'workout');
+    if (understanding.intent === 'weight_log') completeCommitments(date, 'weight');
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped' });
+    state = withSignals(buildCoachingState({ date, config }), understanding.state_signals);
+    state.interruption_days_before_action = stateBeforeAction.interruption_days;
+    state.had_active_workout_commitment = stateBeforeAction.active_commitment?.commitment_type === 'workout';
+  }
+  let decision = needsClarification(understanding) ? clarificationDecision(understanding) : decide({ understanding, state, config });
+  const checked = validateDecision(decision, state.safety); decision = checked.decision;
+  events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety } });
+  const reply = renderDecision({ decision, state, action, understanding });
+  events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move } });
+  events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision } });
+  remember('latest_interaction', 'interaction', { intent: understanding.intent, decision: decision.move }, date);
+  if (needsClarification(understanding) && understanding.intent === 'meal_log') remember('pending_meal_text', 'pending_meal', { date }, date, `${date} 23:59:59`);
+  if (needsClarification(understanding) && understanding.intent === 'meal_photo') remember('pending_meal_image', 'pending_meal', { date, operation: understanding.write_operation }, date, `${date} 23:59:59`);
+  if (action.type === 'log_meal_text' || action.type === 'log_meal_image') { forget('pending_meal_text'); forget('pending_meal_image'); }
   await channel.send(reply, channelContext ? { ...config, channels: { ...config.channels, wechat: { ...config.channels.wechat, runtime_context: channelContext } } } : config);
   return { reply, understanding, state, decision, action, correlationId };
 }
-module.exports = { handleText };
+
+function withSignals(state, signals = {}) {
+  if (!Object.keys(signals).length) { state.safety = evaluateSafety(state); return state; }
+  state.readiness = { ...(state.readiness || {}), ...signals };
+  state.risk_flags = { ...state.risk_flags, pain: Number(state.readiness.pain || 0) >= 4 };
+  state.safety = evaluateSafety(state);
+  return state;
+}
+
+function clarificationDecision(understanding) {
+  const image = understanding.intent === 'meal_photo';
+  return { goal: '避免误记', move: 'ask_for_missing_context', reason: image ? '图片识别把握不够，先确认再记录。' : '识别置信度不足，先确认再写入。', options: [], must_include: [image ? '确认图片中的食物' : '确认食物或数值'], must_avoid: ['写入数据库'], follow_up: null };
+}
+
+function imageConfidence(value) { if (typeof value === 'number') return value; if (value === 'high' || value === 'mock') return 0.9; if (value === 'medium') return 0.65; return 0.45; }
+function continuePendingMeal(text, parsed) {
+  const pending = relevant().find(item => item.category === 'pending_meal');
+  if (!pending) return parsed;
+  if (pending.content.operation && /^(?:确认|对|是|没错|可以)[。！!]?$/.test(String(text).trim())) return makeUnderstanding({ intent: 'meal_photo', operation: 'create', confidence: 0.95, entities: { text, meal_type: pending.content.operation.meal_type }, write_operation: pending.content.operation, source: 'pending_confirmation' });
+  if (pending.content.date && parsed.intent === 'chat' && String(text).trim().length >= 2) return makeUnderstanding({ intent: 'meal_log', operation: 'create', confidence: 0.9, entities: { text, meal_type: 'lunch' }, write_operation: { type: 'log_meal_text', text }, source: 'pending_confirmation' });
+  return parsed;
+}
+module.exports = { handleText, handleImage, withSignals, imageConfidence };

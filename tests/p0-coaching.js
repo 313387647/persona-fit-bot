@@ -9,11 +9,13 @@ const { setupConfig, loadConfig } = require('../src/utils/config'); const { rese
   setupConfig(); resetDb({ confirmed: true }); const config = loadConfig();
   let result = await handleText({ text: '卧推怎么发力' }); assert(result.understanding.operation === 'query' && !result.action.executed, 'Exercise question must not create workout data.');
   await handleText({ text: '午饭：鸡腿饭' }); assert(count('meals') === 1, 'Meal should be logged once.');
+  const chickenCalories = withDb(db => db.prepare('SELECT estimated_calories FROM meals ORDER BY id DESC LIMIT 1').get().estimated_calories);
   result = await handleText({ text: '刚才不是鸡腿饭，是牛肉饭' }); assert(result.action.result.corrected && count('meals') === 1, 'Correction must update rather than add a meal.');
   assert(withDb(db => db.prepare('SELECT name FROM meal_items ORDER BY id DESC LIMIT 1').get().name).includes('牛肉饭'), 'Corrected meal item should be persisted.');
+  assert(withDb(db => db.prepare('SELECT estimated_calories FROM meals ORDER BY id DESC LIMIT 1').get().estimated_calories) !== chickenCalories, 'Meal correction must recalculate nutrition totals, not only rename an item.');
   await handleText({ text: '撤销刚才的午饭' }); assert(count('meals') === 0, 'Undo must remove the latest meal.');
   result = await handleText({ text: '今天加班，只有20分钟' }); assert(result.decision.move === 'offer_short_workout' && result.reply.includes('短版'), 'Short time should offer a short workout.');
-  result = await handleText({ text: '今天改期到明天' }); assert(result.decision.move === 'offer_reschedule' && !result.action.executed, 'Reschedule must require confirmation.');
+  result = await handleText({ text: '今天改期到明天' }); assert(result.decision.move === 'offer_reschedule' && result.action.result.staged, 'Reschedule request must safely stage the requested target before confirmation.');
   await handleText({ text: '确认改期' }); assert(count('plan_adjustments') === 1, 'Confirmed reschedule must be audited.');
   let state = buildCoachingState({ date: result.state.date, config }); state.safety = evaluateSafety(state); assert(planReminder({ eventType: 'training_card', state, date: state.date }).send === false, 'Confirmed reschedule must suppress original training reminder.');
   result = await handleText({ text: '膝盖疼' }); assert(result.decision.move === 'recommend_recovery' && !result.reply.includes('加重量'), 'Pain must trigger recovery, never progression.');

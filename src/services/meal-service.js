@@ -1,6 +1,7 @@
 const { withDb } = require('../db/db');
 
 const estimates = [
+  { re: /beef|牛肉/, name: 'beef', cal: 280, pro: 28, carbs: 0, fat: 17 },
   { re: /chicken|鸡/, name: 'chicken meal', cal: 550, pro: 35, carbs: 45, fat: 22 },
   { re: /rice|饭/, name: 'rice', cal: 280, pro: 6, carbs: 60, fat: 1 },
   { re: /latte|拿铁/, name: 'latte', cal: 120, pro: 7, carbs: 12, fat: 4 },
@@ -64,6 +65,19 @@ function getDailyNutrition(date) {
   `).get(date));
 }
 
+function estimateReplacement(text) {
+  const name = String(text || 'meal item');
+  if (/牛肉饭|beef rice/i.test(name)) return normalizeItem({ name, estimated_amount: '1 serving', estimated_calories: 650, estimated_protein_g: 32, estimated_carbs_g: 75, estimated_fat_g: 22 });
+  if (/鸡腿饭|鸡肉饭|chicken rice/i.test(name)) return normalizeItem({ name, estimated_amount: '1 serving', estimated_calories: 720, estimated_protein_g: 38, estimated_carbs_g: 78, estimated_fat_g: 26 });
+  return estimateText(name)[0];
+}
+
+function recalculateMealTotals(db, mealId) {
+  const totals = db.prepare(`SELECT COALESCE(SUM(estimated_calories), 0) AS calories, COALESCE(SUM(estimated_protein_g), 0) AS protein, COALESCE(SUM(estimated_carbs_g), 0) AS carbs, COALESCE(SUM(estimated_fat_g), 0) AS fat FROM meal_items WHERE meal_id = ?`).get(mealId);
+  db.prepare('UPDATE meals SET estimated_calories = ?, estimated_protein_g = ?, estimated_carbs_g = ?, estimated_fat_g = ? WHERE id = ?').run(totals.calories, totals.protein, totals.carbs, totals.fat, mealId);
+  return totals;
+}
+
 function normalizeItem(item) {
   return {
     name: String(item.name || 'meal item'),
@@ -88,4 +102,4 @@ function number(value) {
   return Number.isFinite(Number(value)) ? Number(value) : 0;
 }
 
-module.exports = { estimateText, inferMealType, logMeal, getDailyNutrition, normalizeItem, sumItems };
+module.exports = { estimateText, inferMealType, logMeal, getDailyNutrition, estimateReplacement, recalculateMealTotals, normalizeItem, sumItems };

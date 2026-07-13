@@ -2,7 +2,10 @@ function renderDecision({ decision, state, action, understanding = {} }) {
   const plan = decision.options?.[0];
   if (decision.move === 'offer_full_workout') return formatPlan('今天按完整计划来：', plan);
   if (decision.move === 'offer_short_workout') return formatPlan(decision.reason.includes('不想练') ? '可以不想练，但别直接消失。今天做短版：' : '今天时间紧，做短版就够：', plan, '完成就算赢，别补作业。');
-  if (decision.move === 'offer_reschedule') return '可以改期，但别把一周练成补作业。\n回复「确认改期」后，我会只顺延这一次。';
+  if (decision.move === 'offer_reschedule') {
+    if (action?.result?.staged) return `可以改到 ${action.result.toDate}，训练内容保持 ${action.result.workoutType}。\n回复「确认改期」后，我才会调整提醒。`;
+    return '可以改期，但别把一周练成补作业。\n回复「确认改期」后，我会只顺延这一次。';
+  }
   if (decision.move === 'suggest_next_meal') return `${decision.reason}\n下一餐选：${decision.options[0]}。`;
   if (decision.move === 'recommend_recovery') return `今天先不硬顶。\n${decision.reason}\n做轻松步行、拉伸或休息；疼痛加重请停止训练并寻求专业医疗建议。`;
   if (decision.move === 'review_and_restart') return '中断几天不需要补齐所有记录。\n今天只做一件小事：走 20 分钟，或报一餐。明天我再接着带你回节奏。';
@@ -11,20 +14,24 @@ function renderDecision({ decision, state, action, understanding = {} }) {
     if (action?.result?.corrected) return `已把刚才那餐改成${action.result.replacement}，没有新增记录。`;
     if (action?.result?.undone) return `已撤销刚才的${action.result.target}记录。`;
     if (action?.type === 'log_weight') return weightReply(action.result, state);
-    if (action?.type === 'log_meal_text') return mealReply(action.result, state);
+    if (action?.type === 'log_meal_text' || action?.type === 'log_meal_image') return mealReply(action.result, state);
     if (action?.type === 'log_workout') return workoutReply(action.result, state);
     if (action?.type === 'upsert_checkin') return checkinReply(action.result);
     if (action?.type === 'create_commitment') return '承诺已记下。\n到点我会看结果跟进；完成了就不催。';
     if (action?.type === 'close_active_commitments') return '收到，不再催你这件事。\n需要重新安排时直接告诉我。';
+    if (action?.type === 'confirm_reschedule' && action.result?.confirmed) return `已把 ${action.result.workoutType} 调到 ${action.result.toDate}。\n原日期不再提醒；到新日期我会按新安排带你练。`;
+    if (action?.type === 'confirm_reschedule' && action.result?.reason === 'target_has_training') return `目标日 ${action.result.targetDate} 已有训练，避免把两份训练堆在一起。\n换一天再说，我会重新安排。`;
     return '收到，已经记下。\n下一步按今天的节奏继续，不用额外加码。';
   }
+  if (decision.reason.includes('图片识别把握不够')) return '图片里的食物我还没把握，先不写入。\n回复「确认」按当前估算记录，或直接补一句食物名称。';
+  if (decision.reason.includes('识别置信度不足')) return '这句话还不足以帮你记一餐。\n直接补食物名称就行，比如「牛肉饭」。';
   if (decision.reason.includes('焦虑')) return '先别把今天判成失败。\n说说你最担心的是体重、吃多了，还是没练成？我们只处理这一件。';
   if (decision.reason.includes('动作技术')) return '这个可以一起拆。\n告诉我是动作轨迹、发力感，还是哪里不舒服；疼痛时先别硬练。';
   return chatFallback(understanding, state);
 }
 function chatFallback(understanding) { if (understanding.intent === 'casual_greeting') return '在。今天先不用交作业，想聊什么就说。'; const variants = [
   '你按自己的方式说，我会跟上。',
-  '不用整理成训练报告，说人话就行。',
+  '不用整理成报告，说人话就行。',
   '现在更需要吐槽、复盘，还是一个能立刻做的小动作？',
   '今天不用急着找答案。先说说你最挂心的事。'
 ]; const text = String(understanding.entities?.text || '').trim(); const subject = text.slice(0, 24); const index = hash(text); const openings = [
@@ -35,7 +42,7 @@ function chatFallback(understanding) { if (understanding.intent === 'casual_gree
 ]; const closings = [`先别急着替「${subject}」下结论。`, `「${subject}」先说到这儿也行。`, `「${subject}」这件事，我们慢一点。`, `想继续聊「${subject}」，我都在。`]; return text ? `${openings[index % openings.length]}\n${variants[(index >>> 2) % variants.length]} ${closings[(index >>> 4) % closings.length]}` : variants[0]; }
 function hash(text) { return [...text].reduce((sum, char) => ((sum * 31) + char.charCodeAt(0)) >>> 0, 0); }
 function weightReply(result, state) { const trend = state.weight_trend || {}; if (trend.samples >= 7 && trend.weight_14d_change != null && Math.abs(trend.weight_14d_change) < 0.2) return `${result.weightKg}kg 已记录。\n近两周趋势基本没动，先把训练出勤和饮食记录守住，不急着砍热量。`; if (result.delta > 0) return `${result.weightKg}kg 已记录，比上次高 ${result.delta.toFixed(1)}kg。\n单日波动先不下结论，今天照常吃、照常动就好。`; if (result.delta < 0) return `${result.weightKg}kg 已记录，比上次轻 ${Math.abs(result.delta).toFixed(1)}kg。\n继续按原节奏，不需要因为一次下降额外加码。`; return `${result.weightKg}kg 已记录。\n这是一条趋势数据，不是今天表现的判决。`; }
-function mealReply(result, state) { const total = Math.round(result.daily.calories); const target = state.nutrition.calorie_target; if (target && total > target) return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天约 ${total}/${target} kcal；下一餐正常吃高蛋白和蔬菜，不用饿自己补偿。`; return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天累计约 ${total}${target ? `/${target}` : ''} kcal；下一餐优先把蛋白补稳。`; }
+function mealReply(result, state) { const total = Math.round(result.daily.calories); const target = state.nutrition.calorie_target; const mock = result.confidence === 'mock' ? '\n测试模拟识别，别当成真实看图结论。' : ''; if (target && total > target) return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天约 ${total}/${target} kcal；下一餐正常吃高蛋白和蔬菜，不用饿自己补偿。${mock}`; return `这餐先按估算记：约 ${Math.round(result.totals.calories)} kcal，蛋白 ${Math.round(result.totals.protein)}g。\n今天累计约 ${total}${target ? `/${target}` : ''} kcal；下一餐优先把蛋白补稳。${mock}`; }
 function workoutReply(result, state) { if (state.had_active_workout_commitment) return `训练已记录，RPE ${result.rpe ?? '未填'}。\n你把答应自己的事做完了，今晚只管吃饭、洗澡、休息。`; if (result.rpe >= 9) return `训练已记录，RPE ${result.rpe}。\n强度已经够高，今天到这里，不追加动作。`; return `训练已记录，RPE ${result.rpe ?? '未填'}。\n完成就够了，恢复比再补一点训练更重要。`; }
 function checkinReply(result) { if (result.pain >= 4) return '身体状态已记下。\n今天优先恢复，不需要向原计划证明什么。'; if (result.sleep_hours != null && result.sleep_hours < 6) return `昨晚睡 ${result.sleep_hours} 小时这件事我记住了。\n今天按低配版走，别硬顶完整训练。`; return '今天的状态已记下。\n我会按你的精力和时间给计划降级，不让你硬顶。'; }
 function formatPlan(title, plan, end = '练完回我：完成情况 + RPE。') { if (!plan?.exercises?.length) return `${title}\n今天没有固定训练，走 20 分钟也算完成。`; return [title, plan.type || '训练', ...plan.exercises.map((x, i) => `${i + 1}. ${x.name} ${x.target}`), end].join('\n'); }

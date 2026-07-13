@@ -2,6 +2,13 @@ const { withDb } = require('../db/db');
 const { weekdayName } = require('../utils/date');
 
 function todayWorkout(config, date) {
+  const adjusted = withDb(db => {
+    const outgoing = db.prepare("SELECT to_date FROM plan_adjustments WHERE from_date = ? AND adjustment_type = 'reschedule' AND confirmation_status = 'confirmed' ORDER BY id DESC LIMIT 1").get(date);
+    if (outgoing) return { rescheduled: true, toDate: outgoing.to_date };
+    return db.prepare("SELECT workout_type, from_date FROM plan_adjustments WHERE to_date = ? AND adjustment_type = 'reschedule' AND confirmation_status = 'confirmed' ORDER BY id DESC LIMIT 1").get(date) || null;
+  });
+  if (adjusted?.rescheduled) return { type: null, exercises: [], status: 'rescheduled', rescheduled_to: adjusted.toDate };
+  if (adjusted?.workout_type) return { type: adjusted.workout_type, exercises: config['fitness.goal'].training.workouts[adjusted.workout_type] || [], status: 'rescheduled_in', rescheduled_from: adjusted.from_date };
   const type = config['fitness.goal'].training.weekly_plan[weekdayName(date)] || null;
   return { type, exercises: type ? config['fitness.goal'].training.workouts[type] || [] : [] };
 }
