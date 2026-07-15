@@ -15,7 +15,8 @@ function parseRuleMessage(text = '') {
   const rpeCorrection = t.match(/(?:刚才|上一条)?.*?(?:训练)?.*?RPE\s*(?:改成|改为)\s*(\d{1,2})/i);
   if (rpeCorrection) return understanding({ ...base, intent: 'workout_rpe_correction', operation: 'correct', confidence: 0.95, entities: { rpe: Number(rpeCorrection[1]) }, write_operation: { type: 'correct_latest_workout_rpe', rpe: Number(rpeCorrection[1]) } });
 
-  if (/改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t)) {
+  const requestsReschedule = /改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t) && !/(?:别|不要|不).{0,6}(?:改期|改到|换到)/.test(t);
+  if (requestsReschedule) {
     const temporal = parseTemporalReference(t, { commitmentType: 'workout' });
     return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.94, requires_confirmation: true, entities: { text: t, ...temporal }, write_operation: { type: 'stage_reschedule', requested_text: t, ...temporal } });
   }

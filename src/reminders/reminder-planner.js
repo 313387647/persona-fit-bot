@@ -11,7 +11,8 @@ function planReminder({ eventType, state, date }) {
   if (declined && ['training_card', 'pre_workout'].includes(eventType)) return { send: false, reason: 'user_declined' };
   const recent = withDb(db => db.prepare("SELECT id FROM action_events WHERE direction = 'in' AND created_at >= datetime('now','localtime','-30 minutes') LIMIT 1").get());
   if (recent && eventType !== 'evening_summary') return { send: false, reason: 'recent_conversation' };
-  const maxNudges = Number(state.user_preference?.daily_nudge_limit || 4);
+  const rememberedLimit = state.relevant_memory?.find(item => item.category === 'follow_up_preference')?.content?.daily_nudge_limit;
+  const maxNudges = Math.min(Number(state.user_preference?.daily_nudge_limit || 4), Number(rememberedLimit || Infinity));
   if (!reminders.canSendProactiveNudge(date, maxNudges)) return { send: false, reason: 'daily_nudge_limit' };
   const readiness = state.readiness || {};
   if ((state.safety?.pain || state.safety?.high_rpe || Number(readiness.soreness || 0) >= 6 || Number(readiness.sleep_hours || 24) < 6 || Number(readiness.energy || 5) <= 2) && ['training_card', 'pre_workout'].includes(eventType)) return { send: true, scene: 'recovery_reminder', reason: 'readiness_risk', decision: { move: 'recommend_recovery', reason: '今天恢复能力不适合完整训练，先恢复或做轻量活动。', options: [], must_include: [], must_avoid: ['加重量'], follow_up: null } };

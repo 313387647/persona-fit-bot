@@ -1,7 +1,7 @@
 function renderDecision({ decision, state, action, understanding = {} }) {
   const plan = decision.options?.[0];
   if (decision.move === 'offer_full_workout') return formatPlan('今天按完整计划来：', plan, '练完回我：完成情况 + RPE。', progressionLine(state.training_progress?.primary));
-  if (decision.move === 'offer_short_workout') return formatPlan(decision.reason.includes('不想练') ? '可以不想练，但别直接消失。今天做短版：' : '今天时间紧，做短版就够：', plan, '完成就算赢，别补作业。');
+  if (decision.move === 'offer_short_workout') return formatPlan(shortWorkoutTitle(decision, state), plan, '完成就算赢，别补作业。');
   if (decision.move === 'offer_reschedule') {
     if (action?.result?.staged) return `可以改到 ${action.result.toDate}，训练内容保持 ${action.result.workoutType}。\n回复「确认改期」后，我才会调整提醒。`;
     return '可以改期，但别把一周练成补作业。\n回复「确认改期」后，我会只顺延这一次。';
@@ -16,6 +16,7 @@ function renderDecision({ decision, state, action, understanding = {} }) {
     if (action?.type === 'log_weight') return weightReply(action.result, state);
     if (action?.type === 'log_meal_text' || action?.type === 'log_meal_image') return mealReply(action.result, state);
     if (action?.type === 'log_workout') return workoutReply(action.result, state);
+    if (understanding.memory_observations?.length) return memoryReply(understanding.memory_observations);
     if (action?.type === 'upsert_checkin') return checkinReply(action.result);
     if (action?.type === 'create_commitment') return '承诺已记下。\n到点我会看结果跟进；完成了就不催。';
     if (action?.type === 'close_active_commitments') return '收到，不再催你这件事。\n需要重新安排时直接告诉我。';
@@ -62,6 +63,16 @@ function formatProgress(progress = []) {
   return `${item.name} 同重量完成次数更多，进步已记下。`;
 }
 function checkinReply(result) { if (result.pain >= 4) return '身体状态已记下。\n今天优先恢复，不需要向原计划证明什么。'; if (result.sleep_hours != null && result.sleep_hours < 6) return `昨晚睡 ${result.sleep_hours} 小时这件事我记住了。\n今天按低配版走，别硬顶完整训练。`; return '今天的状态已记下。\n我会按你的精力和时间给计划降级，不让你硬顶。'; }
+function shortWorkoutTitle(decision, state) {
+  if (decision.reason.includes('之前说加班时短版')) return '按你之前的习惯，今天用短版：';
+  if (prefersGentleTone(state) && decision.reason.includes('不想练')) return '今天没电也正常。做短版就够：';
+  return decision.reason.includes('不想练') ? '可以不想练，但别直接消失。今天做短版：' : '今天时间紧，做短版就够：';
+}
+function memoryReply(observations) {
+  const labels = observations.map(item => item.content?.label).filter(Boolean);
+  return labels.length ? `记住了：${labels.join('；')}。\n以后我会按这个方式带你，不用每次重新解释。` : '记住了。\n以后我会让这个偏好真正影响安排。';
+}
+function prefersGentleTone(state) { return state.relevant_memory?.some(item => item.category === 'tone_preference' && item.content?.style === 'gentle'); }
 function formatPlan(title, plan, end = '练完回我：完成情况 + RPE。', guidance = '') { if (!plan?.exercises?.length) return `${title}\n今天没有固定训练，走 20 分钟也算完成。`; return [title, plan.type || '训练', ...plan.exercises.map((x, i) => `${i + 1}. ${x.name} ${x.target}`), guidance, end].filter(Boolean).join('\n'); }
 function progressionLine(item) {
   if (!item) return '';

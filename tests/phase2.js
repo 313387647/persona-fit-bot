@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 const wechatIlink = require('../src/channels/wechat-ilink');
+const { loadConfig } = require('../src/utils/config');
+const { logicalDate, weekdayName } = require('../src/utils/date');
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'virtual-user.json'), 'utf8'));
 const env = {
@@ -24,6 +26,11 @@ function assertIncludes(output, expected) {
   if (!output.includes(expected)) throw new Error(`Expected output to include: ${expected}`);
 }
 
+function expectedTrainingType() {
+  const training = loadConfig()['fitness.goal'].training;
+  return training.weekly_plan[weekdayName(logicalDate())] || Object.keys(training.workouts)[0];
+}
+
 const imagePayloadFixture = { item_list: [{ type: 2, image_item: { image_path: '/virtual/photos/check.jpg' } }] };
 if (!wechatIlink.hasImage(imagePayloadFixture) || wechatIlink.extractImagePath(imagePayloadFixture) !== '/virtual/photos/check.jpg') {
   throw new Error('iLink image payload extraction failed.');
@@ -37,7 +44,7 @@ assertIncludes(run(`node src/index.js incoming --json '${imagePayload}'`), '测�
 assertIncludes(run(`node src/index.js message ${JSON.stringify(fixture.events.workout)}`), 'RPE 7');
 assertIncludes(run('node src/index.js reminder morning_checkin --force'), '体重已记录');
 assertIncludes(run('node src/index.js reminder lunch --force'), '进食窗口');
-assertIncludes(run('node src/index.js reminder training_card --force'), 'Upper A');
+assertIncludes(run('node src/index.js reminder training_card --force'), expectedTrainingType());
 assertIncludes(run('node src/index.js reminder evening_summary --force'), '晚间收尾');
 
 const db = new Database(path.join('tmp', 'phase2-virtual-user.db'), { readonly: true });

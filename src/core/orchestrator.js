@@ -11,7 +11,8 @@ const { decide } = require('../coaching/decision-engine');
 const { validateDecision } = require('../coaching/decision-validator');
 const { renderDecision } = require('../persona/persona-renderer');
 const events = require('../services/event-log-service');
-const { remember, relevant, forget } = require('../memory/conversation-memory-service');
+const { remember, relevantByCategory, forget } = require('../memory/conversation-memory-service');
+const { observeCoachingMemory } = require('../memory/coaching-memory-service');
 const { completeCommitments } = require('../memory/commitment-service');
 const channel = require('../channels');
 
@@ -35,6 +36,11 @@ async function handleImage({ text = '', imagePath, analysis, channelContext = nu
 
 async function handleUnderstanding({ text, imagePath = null, channelContext = null, config, understanding, eventType = 'message' }) {
   const date = logicalDate(); const correlationId = crypto.randomUUID();
+  const memoryObservations = observeCoachingMemory(text, date);
+  if (memoryObservations.length) {
+    understanding.memory_observations = memoryObservations;
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'coaching_memory_updated', payload: memoryObservations, status: 'done' });
+  }
   events.recordChat({ direction: 'in', eventType, text, imagePath, parsedIntent: understanding });
   events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding });
   let state = withSignals(buildCoachingState({ date, config }), understanding.state_signals); const stateBeforeAction = state;
@@ -92,7 +98,7 @@ function clarificationDecision(understanding) {
 
 function imageConfidence(value) { if (typeof value === 'number') return value; if (value === 'high' || value === 'mock') return 0.9; if (value === 'medium') return 0.65; return 0.45; }
 function continuePendingMeal(text, parsed) {
-  const pending = relevant().find(item => item.category === 'pending_meal');
+  const pending = relevantByCategory('pending_meal', 1)[0];
   if (!pending) return parsed;
   if (pending.content.operation && /^(?:确认|对|是|没错|可以)[。！!]?$/.test(String(text).trim())) return makeUnderstanding({ intent: 'meal_photo', operation: 'create', confidence: 0.95, entities: { text, meal_type: pending.content.operation.meal_type }, write_operation: pending.content.operation, source: 'pending_confirmation' });
   if (pending.content.date && parsed.intent === 'chat' && String(text).trim().length >= 2) return makeUnderstanding({ intent: 'meal_log', operation: 'create', confidence: 0.9, entities: { text, meal_type: 'lunch' }, write_operation: { type: 'log_meal_text', text }, source: 'pending_confirmation' });

@@ -1,0 +1,52 @@
+const { remember, relevantByCategory } = require('./conversation-memory-service');
+
+const COACHING_CATEGORIES = ['preferred_strategy', 'follow_up_preference', 'tone_preference', 'recurring_barrier'];
+
+function observeCoachingMemory(text, date) {
+  const value = String(text || '').trim();
+  const observations = [overtimeStrategy(value), followUpPreference(value), tonePreference(value), recurringBarrier(value)].filter(Boolean);
+  for (const observation of observations) remember(observation.key, observation.category, observation.content, date, observation.expires_at || null);
+  return observations;
+}
+
+function relevantCoachingMemory(limit = 5) {
+  return COACHING_CATEGORIES.flatMap(category => relevantByCategory(category, limit)).slice(0, limit);
+}
+
+function findMemory(memory = [], category, predicate = () => true) {
+  return memory.find(item => item.category === category && predicate(item.content || {})) || null;
+}
+
+function overtimeStrategy(text) {
+  if (!isExplicit(text) || !/加班|没时间|赶时间/.test(text)) return null;
+  if (/(改期|顺延|挪到)/.test(text) && !/(别|不要|不).{0,4}(改期|顺延|挪到)/.test(text)) return memory('preference.overtime_strategy', 'preferred_strategy', { trigger: 'overtime', strategy: 'reschedule', label: '加班时优先改期' });
+  if (/短版|短练|二十分钟|20分钟/.test(text)) return memory('preference.overtime_strategy', 'preferred_strategy', { trigger: 'overtime', strategy: 'short_workout', label: '加班时优先短版训练' });
+  return null;
+}
+
+function followUpPreference(text) {
+  if (!/(提醒|催)/.test(text)) return null;
+  const match = text.match(/(?:每天|一天).{0,4}(?:最多|只).{0,8}?([0-9一二两三四五六七八九十])\s*次/);
+  if (!match) return null;
+  const limit = chineseNumber(match[1]);
+  if (!Number.isFinite(limit) || limit < 1 || limit > 5) return null;
+  return memory('preference.follow_up_limit', 'follow_up_preference', { daily_nudge_limit: limit, label: `每天最多提醒 ${limit} 次` });
+}
+
+function tonePreference(text) {
+  if (!/别毒舌|不要毒舌|温柔一点|别凶/.test(text)) return null;
+  return memory('preference.tone', 'tone_preference', { style: 'gentle', label: '偏好温和、不毒舌的督促' });
+}
+
+function recurringBarrier(text) {
+  const match = text.match(/(?:总是|经常|每次|一到).{0,10}(加班|出差|周末)/);
+  if (!match) return null;
+  return memory(`barrier.${match[1]}`, 'recurring_barrier', { kind: match[1], label: `${match[1]}是近期反复出现的执行障碍` }, expiryInDays(30));
+}
+
+function memory(key, category, content, expiresAt = null) { return { key, category, content, expires_at: expiresAt }; }
+function isExplicit(text) { return /更愿意|更喜欢|优先|最好|适合我|以后|每次.*就/.test(text); }
+function expiryInDays(days) { const date = new Date(); date.setDate(date.getDate() + days); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} 23:59:59`; }
+function chineseNumber(value) { const map = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; return /^\d+$/.test(String(value)) ? Number(value) : map[value]; }
+
+module.exports = { observeCoachingMemory, relevantCoachingMemory, findMemory };

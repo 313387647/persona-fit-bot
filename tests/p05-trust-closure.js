@@ -36,9 +36,11 @@ const workouts = require('../src/services/workout-service');
   assert(planReminder({ eventType: 'training_card', state, date: tomorrow }).reason !== 'user_declined', 'A refusal today must not suppress a future training day.');
 
   resetDb({ confirmed: true });
+  const sourceWorkout = workouts.todayWorkout(config, today).type;
+  assert(sourceWorkout, 'Reschedule test requires a scheduled workout on the current logical day.');
   result = await handleText({ text: '今天改期到明天。' }); assert(result.action.result.staged, 'Reschedule request must stage a target date.');
   result = await handleText({ text: '确认改期' }); assert(result.action.result.confirmed, 'Reschedule confirmation must complete the staged adjustment.');
-  assert(!workouts.todayWorkout(config, today).type && workouts.todayWorkout(config, tomorrow).type === 'Upper A', 'Reschedule must remove the source plan and create the target-day plan.');
+  assert(!workouts.todayWorkout(config, today).type && workouts.todayWorkout(config, tomorrow).type === sourceWorkout, 'Reschedule must remove the source plan and create the target-day plan.');
 
   resetDb({ confirmed: true });
   await handleText({ text: '精力 2 分。' }); result = await handleText({ text: '今天练什么？' }); assert(result.decision.move === 'recommend_recovery' && !result.reply.includes('今天按完整计划来'), 'Low energy must override a later plan request.');

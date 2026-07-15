@@ -18,6 +18,7 @@ const { buildCoachingState } = require('../src/state/coaching-state-service');
   resetDb({ confirmed: true });
   const config = loadConfig();
   const today = logicalDate();
+  seedCurrentPlan(today);
   const text = '练完了，卧推22.5 10 9 8，高位下拉52 12 10 9，RPE 8';
 
   const parsed = await parseMessage({ text, config });
@@ -40,6 +41,7 @@ const { buildCoachingState } = require('../src/state/coaching-state-service');
   assert(state.training_progress.primary && state.training_progress.primary.exercise_name === 'Dumbbell bench press', 'Coaching State must expose verified exercise progression for the current plan.');
 
   resetDb({ confirmed: true });
+  seedCurrentPlan(today);
   workouts.logWorkout({ date: today, workoutType: 'Upper A', rpe: 7, exercises: [{ name: 'Dumbbell bench press', weight: 22.5, reps: [12, 12, 12] }] });
   let guidance = progressionGuidance({ config, date: today });
   assert(guidance.primary.move === 'increase_small', 'Only a completed top rep range at manageable RPE may suggest a small increase.');
@@ -58,3 +60,13 @@ const { buildCoachingState } = require('../src/state/coaching-state-service');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 
 function assert(value, message) { if (!value) throw new Error(message); }
+
+// Keep this vertical integration test independent from the weekday on which it runs.
+function seedCurrentPlan(today) {
+  withDb(db => db.prepare(`INSERT INTO plan_adjustments(
+    logical_date, from_date, to_date, workout_type, adjustment_type,
+    reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
+  ) VALUES (?, ?, ?, 'Upper A', 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
+    addDays(today, -1), addDays(today, -1), today
+  ));
+}

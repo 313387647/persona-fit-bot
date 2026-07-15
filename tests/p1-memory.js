@@ -1,0 +1,49 @@
+const path = require('path');
+process.env.PERSONA_FIT_DB_PATH = path.join('tmp', 'p1-memory.db');
+process.env.PERSONA_FIT_CHANNEL = 'console';
+process.env.PERSONA_FIT_LLM = 'off';
+
+const { setupConfig, loadConfig } = require('../src/utils/config');
+const { resetDb, withDb } = require('../src/db/db');
+const { logicalDate } = require('../src/utils/date');
+const { handleText } = require('../src/core/orchestrator');
+const { buildCoachingState } = require('../src/state/coaching-state-service');
+const { evaluateSafety } = require('../src/coaching/safety-policy');
+const { planReminder } = require('../src/reminders/reminder-planner');
+const { remember } = require('../src/memory/conversation-memory-service');
+
+(async () => {
+  setupConfig();
+  resetDb({ confirmed: true });
+  const config = loadConfig();
+  const today = logicalDate();
+
+  let result = await handleText({ text: '加班时我更愿意做短版，别直接让我改期。' });
+  assert(result.reply.includes('加班时优先短版训练') && result.state.relevant_memory.some(item => item.category === 'preferred_strategy'), 'An explicit overtime preference must persist and be acknowledged.');
+  result = await handleText({ text: '今天加班，不想练。' });
+  assert(result.decision.move === 'offer_short_workout' && result.decision.reason.includes('之前说加班时短版') && result.reply.includes('按你之前的习惯'), 'A later overtime reluctance must use the stored short-workout preference.');
+
+  result = await handleText({ text: '以后别毒舌，温柔一点。今天加班只有20分钟。' });
+  assert(result.decision.move === 'offer_short_workout' && result.reply.includes('短版'), 'Saving a preference in the same message must not suppress its concrete workout request.');
+
+  result = await handleText({ text: '以后别毒舌，温柔一点。' });
+  assert(result.reply.includes('偏好温和、不毒舌的督促'), 'An explicit tone preference must be acknowledged.');
+  result = await handleText({ text: '今天不想练。' });
+  assert(result.reply.includes('今天没电也正常') && !result.reply.includes('别直接消失'), 'A gentle preference must change the future short-workout wording.');
+
+  result = await handleText({ text: '每天最多提醒我一次。' });
+  assert(result.state.relevant_memory.some(item => item.category === 'follow_up_preference'), 'A stated nudge limit must become coaching memory.');
+  withDb(db => { db.prepare('DELETE FROM action_events').run(); db.prepare("INSERT INTO reminder_logs(event_type, logical_date, status, message) VALUES ('memory_seed', ?, 'sent', 'seed')").run(today); });
+  let state = buildCoachingState({ date: today, config }); state.safety = evaluateSafety(state);
+  assert(planReminder({ eventType: 'evening_summary', state, date: today }).reason === 'daily_nudge_limit', 'Stored daily nudge preference must constrain reminder planning.');
+
+  resetDb({ confirmed: true });
+  await handleText({ text: '吃了点东西' });
+  for (let index = 0; index < 8; index += 1) remember(`preference.test_${index}`, 'preferred_strategy', { trigger: 'test', strategy: 'short_workout' }, today);
+  await handleText({ text: '牛肉饭' });
+  assert(withDb(db => db.prepare('SELECT COUNT(*) AS count FROM meals').get().count) === 1, 'Long-term memory must not displace a pending meal confirmation.');
+
+  console.log('P1 bounded coaching memory test passed.');
+})().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
+
+function assert(value, message) { if (!value) throw new Error(message); }

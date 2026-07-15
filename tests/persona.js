@@ -1,5 +1,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
+const { loadConfig } = require('../src/utils/config');
+const { logicalDate, weekdayName } = require('../src/utils/date');
 
 const env = {
   ...process.env,
@@ -18,6 +20,11 @@ function run(cmd) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+function plannedTrainingType() {
+  const training = loadConfig()['fitness.goal'].training;
+  return training.weekly_plan[weekdayName(logicalDate())] || null;
 }
 
 run('npm run setup');
@@ -42,6 +49,7 @@ assert(weight.includes('97.8kg'), 'Weight reply lost its fact.');
 assert(meal.includes('950 kcal') && meal.includes('蛋白 48g'), 'Meal reply lost nutrition facts.');
 assert(workout.includes('RPE 8'), 'Workout reply lost RPE.');
 assert(!weight.startsWith('猫猫：'), 'Replies should not always use a label prefix.');
-assert(plan.includes('Upper A'), 'Training-plan question should return the workout card.');
+const plannedType = plannedTrainingType();
+assert(plannedType ? plan.includes(plannedType) : plan.includes('没有固定训练'), 'Training-plan question should reflect the actual day plan.');
 assert(lazy !== greeting && anxious !== lazy, 'Different chat scenes should not reuse one generic reply.');
 assert(!lazy.includes('Today Upper A') && /不想练|没电|不要求/.test(lazy), 'Lazy message should use the user_lazy scene, not a training card.');
