@@ -33,7 +33,7 @@ function status(config = {}) {
   };
 }
 
-async function complete({ messages, config = {}, fetchImpl = globalThis.fetch } = {}) {
+async function complete({ messages, config = {}, fetchImpl = globalThis.fetch, maxTokens } = {}) {
   const settings = resolveSettings(config);
   if (!settings.enabled) return { ok: false, reason: 'disabled' };
   if (!settings.baseUrl || !settings.apiKey || !settings.model) return { ok: false, reason: 'not_configured' };
@@ -49,7 +49,7 @@ async function complete({ messages, config = {}, fetchImpl = globalThis.fetch } 
         model: settings.model,
         messages,
         temperature: settings.temperature,
-        max_tokens: settings.maxTokens,
+        max_tokens: Number(maxTokens || settings.maxTokens),
         stream: false
       }),
       signal: controller.signal
@@ -57,8 +57,9 @@ async function complete({ messages, config = {}, fetchImpl = globalThis.fetch } 
     const raw = await response.text();
     if (!response.ok) return { ok: false, reason: 'http_error', status: response.status, detail: safeDetail(raw) };
     const payload = JSON.parse(raw);
-    const text = payload.choices?.[0]?.message?.content?.trim();
-    if (!text) return { ok: false, reason: 'empty_response' };
+    const choice = payload.choices?.[0] || {};
+    const text = choice.message?.content?.trim();
+    if (!text) return { ok: false, reason: 'empty_response', detail: emptyResponseDetail(choice) };
     return { ok: true, text, provider: settings.provider, model: settings.model };
   } catch (error) {
     return { ok: false, reason: error.name === 'AbortError' ? 'timeout' : 'request_failed', detail: error.message };
@@ -71,4 +72,12 @@ function safeDetail(value) {
   return String(value || '').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 300);
 }
 
-module.exports = { isEnabled, resolveSettings, status, complete };
+function emptyResponseDetail(choice = {}) {
+  return [
+    `finish_reason=${choice.finish_reason || 'unknown'}`,
+    `has_reasoning=${Boolean(choice.message?.reasoning_content)}`,
+    `has_tool_calls=${Boolean(choice.message?.tool_calls?.length)}`
+  ].join(';');
+}
+
+module.exports = { isEnabled, resolveSettings, status, complete, emptyResponseDetail };

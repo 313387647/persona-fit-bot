@@ -7,10 +7,10 @@
   "timeout_ms": 12000,
   "temperature": 0.65,
   "max_tokens": 240,
+  "render_max_tokens": 800,
   "polish_scenes": [
     "chat",
     "casual_greeting",
-    "user_lazy",
     "user_anxious"
   ],
   "food_vision": {

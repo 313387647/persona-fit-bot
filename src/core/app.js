@@ -15,7 +15,6 @@ const exporter = require('../services/export-service');
 const gymMigration = require('../services/gym-migration-service');
 const foodVision = require('../llm/food-vision');
 const llm = require('../llm/client');
-const { polishReply } = require('../llm/reply-polisher');
 const channel = require('../channels');
 const skills = require('./skill-manager');
 const orchestrator = require('./orchestrator');

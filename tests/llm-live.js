@@ -6,13 +6,14 @@ process.env.PERSONA_FIT_LLM = 'on';
 process.env.PERSONA_FIT_ACTIVE_SKILL = 'catgirl-fitness';
 
 const app = require('../src/core/app');
+const { handleText } = require('../src/core/orchestrator');
 
 (async () => {
   await app.setup();
   app.resetDatabase({ confirmed: true });
-  const reply = await app.handleMessage('今天不想练');
-  if (!reply || reply.length > 500) throw new Error('Live LLM reply is empty or too long.');
-  console.log(JSON.stringify({ ok: true, database: app.dbPath(), reply }, null, 2));
+  const result = await handleText({ text: '今天有点烦。' });
+  if (!result.reply || result.reply.length > 500) throw new Error('Live LLM reply is empty or too long.');
+  console.log(JSON.stringify({ ok: true, database: app.dbPath(), renderer: result.renderer, reply: result.reply }, null, 2));
 })().catch(error => {
   console.error(error.message);
   process.exitCode = 1;

@@ -10,19 +10,21 @@ const { evaluateSafety } = require('../coaching/safety-policy');
 const { decide } = require('../coaching/decision-engine');
 const { validateDecision } = require('../coaching/decision-validator');
 const { renderDecision } = require('../persona/persona-renderer');
+const { polishReply } = require('../llm/reply-polisher');
+const { activeSkill } = require('./skill-manager');
 const events = require('../services/event-log-service');
 const { remember, relevantByCategory, forget } = require('../memory/conversation-memory-service');
 const { observeCoachingMemory } = require('../memory/coaching-memory-service');
 const { completeCommitments } = require('../memory/commitment-service');
 const channel = require('../channels');
 
-async function handleText({ text, channelContext = null } = {}) {
+async function handleText({ text, channelContext = null, fetchImpl } = {}) {
   const config = loadConfig();
   const parsed = await parseMessage({ text, config });
-  return handleUnderstanding({ text, channelContext, config, understanding: continuePendingMeal(text, parsed) });
+  return handleUnderstanding({ text, channelContext, config, understanding: continuePendingMeal(text, parsed), fetchImpl });
 }
 
-async function handleImage({ text = '', imagePath, analysis, channelContext = null } = {}) {
+async function handleImage({ text = '', imagePath, analysis, channelContext = null, fetchImpl } = {}) {
   const config = loadConfig();
   const confidence = imageConfidence(analysis.confidence);
   const parsed = makeUnderstanding({
@@ -31,10 +33,10 @@ async function handleImage({ text = '', imagePath, analysis, channelContext = nu
     write_operation: { type: 'log_meal_image', meal_type: /晚饭|晚餐|dinner/i.test(text) ? 'dinner' : 'lunch', source: analysis.source, image_path: imagePath, items: analysis.items, confidence: analysis.confidence, note: text || analysis.note },
     requires_confirmation: confidence < 0.8, source: 'vision'
   });
-  return handleUnderstanding({ text, imagePath, channelContext, config, understanding: parsed, eventType: 'image' });
+  return handleUnderstanding({ text, imagePath, channelContext, config, understanding: parsed, eventType: 'image', fetchImpl });
 }
 
-async function handleUnderstanding({ text, imagePath = null, channelContext = null, config, understanding, eventType = 'message' }) {
+async function handleUnderstanding({ text, imagePath = null, channelContext = null, config, understanding, eventType = 'message', fetchImpl } = {}) {
   const date = logicalDate(); const correlationId = crypto.randomUUID();
   const memoryObservations = observeCoachingMemory(text, date);
   if (memoryObservations.length) {
@@ -60,15 +62,18 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   let decision = needsClarification(understanding) ? clarificationDecision(understanding) : decide({ understanding, state, config });
   const checked = validateDecision(decision, state.safety); decision = checked.decision;
   events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety } });
-  const reply = renderDecision({ decision, state, action, understanding });
-  events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move } });
-  events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision } });
+  const draft = renderDecision({ decision, state, action, understanding });
+  const renderer = await polishReply({ scene: renderingScene(understanding, decision), draft, userText: text, state, decision, persona: activeSkill(config).profile, config, fetchImpl });
+  const reply = renderer.text;
+  const rendererMeta = { mode: renderer.used ? 'llm' : 'deterministic', reason: renderer.reason || null, provider: renderer.provider || null, model: renderer.model || null };
+  events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move, renderer: rendererMeta } });
+  events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision, renderer: rendererMeta } });
   remember('latest_interaction', 'interaction', { intent: understanding.intent, decision: decision.move }, date);
   if (needsClarification(understanding) && understanding.intent === 'meal_log') remember('pending_meal_text', 'pending_meal', { date }, date, `${date} 23:59:59`);
   if (needsClarification(understanding) && understanding.intent === 'meal_photo') remember('pending_meal_image', 'pending_meal', { date, operation: understanding.write_operation }, date, `${date} 23:59:59`);
   if (action.type === 'log_meal_text' || action.type === 'log_meal_image') { forget('pending_meal_text'); forget('pending_meal_image'); }
   await channel.send(reply, channelContext ? { ...config, channels: { ...config.channels, wechat: { ...config.channels.wechat, runtime_context: channelContext } } } : config);
-  return { reply, understanding, state, decision, action, correlationId };
+  return { reply, understanding, state, decision, action, renderer: rendererMeta, correlationId };
 }
 
 // A question can still be a reliable report of today's readiness. Persist only
@@ -97,6 +102,11 @@ function clarificationDecision(understanding) {
 }
 
 function imageConfidence(value) { if (typeof value === 'number') return value; if (value === 'high' || value === 'mock') return 0.9; if (value === 'medium') return 0.65; return 0.45; }
+function renderingScene(understanding, decision) {
+  if (decision.move === 'offer_short_workout') return 'user_lazy';
+  return understanding.intent || 'chat';
+}
+
 function continuePendingMeal(text, parsed) {
   const pending = relevantByCategory('pending_meal', 1)[0];
   if (!pending) return parsed;
@@ -104,4 +114,4 @@ function continuePendingMeal(text, parsed) {
   if (pending.content.date && parsed.intent === 'chat' && String(text).trim().length >= 2) return makeUnderstanding({ intent: 'meal_log', operation: 'create', confidence: 0.9, entities: { text, meal_type: 'lunch' }, write_operation: { type: 'log_meal_text', text }, source: 'pending_confirmation' });
   return parsed;
 }
-module.exports = { handleText, handleImage, withSignals, imageConfidence, observationWrite };
+module.exports = { handleText, handleImage, handleUnderstanding, withSignals, imageConfidence, observationWrite, renderingScene };
