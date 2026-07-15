@@ -11,10 +11,15 @@ function decide({ understanding, state, config }) {
   if (Number(checkin.soreness || 0) >= 6) return { ...base, move: 'recommend_recovery', reason: '酸痛明显，今天不拿恢复去赌训练质量。', options: ['步行和轻拉伸', '明天再评估'], must_avoid: ['腿部高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (Number(checkin.sleep_hours || 24) < 6 || Number(checkin.energy || 5) <= 2 || understanding.intent === 'user_fatigued') return { ...base, move: 'recommend_recovery', reason: '恢复能力偏低，今天不安排完整训练。', options: ['20 分钟短版', '步行和拉伸'], must_avoid: ['硬顶完整训练'], follow_up: { type: 'checkin', after_hours: 12 } };
   if (understanding.memory_observations?.length && understanding.intent === 'chat') return { ...base, move: 'acknowledge_and_continue', reason: '已保存会改变后续决策的偏好。', options: [], follow_up: null };
-  if (understanding.intent === 'short_workout_request') return { ...base, move: 'offer_short_workout', reason: usesOvertimeShort(state, understanding) ? '你之前说加班时短版更容易坚持，今天按这个偏好来。' : '可用时间有限，保留高优先级动作更容易持续。', options: [shortPlan(config, state.date, understanding.entities.available_minutes)], follow_up: { type: 'workout_check', after_hours: 3 } };
-  if (understanding.intent === 'user_lazy') return { ...base, move: 'offer_short_workout', reason: usesOvertimeShort(state, understanding) ? '你之前说加班时短版更容易坚持，今天按这个偏好来。' : '今天不想练也可以降级，不需要硬撑完整计划。', options: [shortPlan(config, state.date, 20)], follow_up: { type: 'workout_check', after_hours: 3 } };
+  if (understanding.intent === 'short_workout_request' || understanding.intent === 'user_lazy') {
+    const barrier = currentBarrier(state, understanding);
+    if (barrier?.content?.kind === '出差') return { ...base, move: 'ask_for_missing_context', reason: '出差是你反复遇到的训练障碍，先按现实条件安排。', options: ['告诉我是酒店、附近健身房，还是想改期'], follow_up: null };
+    const minutes = understanding.intent === 'short_workout_request' ? understanding.entities.available_minutes : 20;
+    return { ...base, move: 'offer_short_workout', reason: shortWorkoutReason(state, understanding, barrier), options: [shortPlan(config, state.date, minutes)], follow_up: { type: 'workout_check', after_hours: 3 } };
+  }
   if (understanding.intent === 'user_anxious') return { ...base, move: 'ask_for_missing_context', reason: '先把焦虑缩小为一件可处理的小事。', options: ['告诉我现在最担心的是体重、饮食还是训练'], follow_up: null };
   if (understanding.intent === 'exercise_question') return { ...base, move: 'ask_for_missing_context', reason: '这是动作技术问题，先确认动作和当前不适部位。', options: ['说一下是动作轨迹、发力还是疼痛'], follow_up: null };
+  if (currentBarrier(state, understanding)?.content?.kind === '出差') return { ...base, move: 'ask_for_missing_context', reason: '出差是你反复遇到的训练障碍，先按现实条件安排。', options: ['告诉我是酒店、附近健身房，还是想改期'], follow_up: null };
   if (understanding.intent === 'reschedule_request') return { ...base, move: 'offer_reschedule', reason: '改期会改变本周安排，需要先确认。', options: ['确认后顺延一次，不补做两份训练'], must_include: ['需要确认'], follow_up: null };
   if (understanding.intent === 'ask_plan') return { ...base, move: 'offer_full_workout', reason: '今天有既定计划。', options: [state.today_plan], must_include: state.training_progress?.primary ? ['基于上次训练数据给出一条保守建议'] : [], must_avoid: ['擅自修改长期计划', '高 RPE 时建议加重量'], follow_up: { type: 'workout_check', after_hours: 3 } };
   if (understanding.intent === 'daily_checkin' && Number.isFinite(checkin.energy) && checkin.energy <= 3) return { ...base, move: 'recommend_recovery', reason: '精力偏低，今天优先恢复或短版。', options: ['20 分钟短版', '步行和拉伸'], follow_up: { type: 'checkin', after_hours: 12 } };
@@ -30,6 +35,27 @@ function usesOvertimeShort(state, understanding) {
   const preference = findMemory(state.relevant_memory, 'preferred_strategy', content => content.trigger === 'overtime' && content.strategy === 'short_workout');
   const currentSignal = Number(understanding.state_signals?.work_stress || understanding.state_signals?.work_pressure || 0) >= 4;
   return Boolean(preference && currentSignal);
+}
+
+function shortWorkoutReason(state, understanding, barrier) {
+  if (usesOvertimeShort(state, understanding)) return '你之前说加班时短版更容易坚持，今天按这个偏好来。';
+  if (usesProvenShortWorkout(state, understanding)) return '上次短版已验证有效，今天继续用它把训练守住。';
+  if (barrier?.content?.kind === '加班') return '加班是你反复遇到的执行障碍，今天把目标降到短版，比直接断线更实际。';
+  if (barrier?.content?.kind === '周末') return '周末容易断节奏，今天用短版守住出勤，不补作业。';
+  return understanding.intent === 'user_lazy'
+    ? '今天不想练也可以降级，不需要硬撑完整计划。'
+    : '可用时间有限，保留高优先级动作更容易持续。';
+}
+
+function usesProvenShortWorkout(state, understanding) {
+  const evidence = findMemory(state.relevant_memory, 'strategy_evidence', content => content.strategy === 'short_workout' && Number(content.success_count || 0) > 0);
+  const currentSignal = Number(understanding.state_signals?.work_stress || understanding.state_signals?.work_pressure || 0) >= 4;
+  return Boolean(evidence && currentSignal);
+}
+
+function currentBarrier(state, understanding) {
+  const text = String(understanding.entities?.text || understanding.state_signals?.notes || '');
+  return findMemory(state.relevant_memory, 'recurring_barrier', content => content.kind && text.includes(content.kind));
 }
 
 module.exports = { decide };

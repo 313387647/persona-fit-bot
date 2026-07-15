@@ -28,6 +28,7 @@ function renderDecision({ decision, state, action, understanding = {} }) {
   if (decision.reason.includes('识别置信度不足')) return '这句话还不足以帮你记一餐。\n直接补食物名称就行，比如「牛肉饭」。';
   if (decision.reason.includes('焦虑')) return '先别把今天判成失败。\n说说你最担心的是体重、吃多了，还是没练成？我们只处理这一件。';
   if (decision.reason.includes('动作技术')) return '这个可以一起拆。\n告诉我是动作轨迹、发力感，还是哪里不舒服；疼痛时先别硬练。';
+  if (decision.reason.includes('出差是你反复')) return '你之前提过出差容易打乱训练。\n今天是在酒店、附近有健身房，还是想改期？我按条件给你最低成本版本。';
   return chatFallback(understanding, state);
 }
 function chatFallback(understanding) { if (understanding.intent === 'casual_greeting') return '在。今天先不用交作业，想聊什么就说。'; const variants = [
@@ -65,6 +66,9 @@ function formatProgress(progress = []) {
 function checkinReply(result) { if (result.pain >= 4) return '身体状态已记下。\n今天优先恢复，不需要向原计划证明什么。'; if (result.sleep_hours != null && result.sleep_hours < 6) return `昨晚睡 ${result.sleep_hours} 小时这件事我记住了。\n今天按低配版走，别硬顶完整训练。`; return '今天的状态已记下。\n我会按你的精力和时间给计划降级，不让你硬顶。'; }
 function shortWorkoutTitle(decision, state) {
   if (decision.reason.includes('之前说加班时短版')) return '按你之前的习惯，今天用短版：';
+  if (decision.reason.includes('上次短版已验证有效')) return '上次短版有效，今天继续用它：';
+  if (decision.reason.includes('加班是你反复')) return '加班这关不硬扛，今天用短版：';
+  if (decision.reason.includes('周末容易')) return '周末先守住出勤，今天用短版：';
   if (prefersGentleTone(state) && decision.reason.includes('不想练')) return '今天没电也正常。做短版就够：';
   return decision.reason.includes('不想练') ? '可以不想练，但别直接消失。今天做短版：' : '今天时间紧，做短版就够：';
 }

@@ -1,6 +1,6 @@
-const { remember, relevantByCategory } = require('./conversation-memory-service');
+const { remember, relevantByCategory, forget } = require('./conversation-memory-service');
 
-const COACHING_CATEGORIES = ['preferred_strategy', 'follow_up_preference', 'tone_preference', 'recurring_barrier'];
+const COACHING_CATEGORIES = ['preferred_strategy', 'follow_up_preference', 'tone_preference', 'recurring_barrier', 'strategy_evidence'];
 
 function observeCoachingMemory(text, date) {
   const value = String(text || '').trim();
@@ -9,8 +9,11 @@ function observeCoachingMemory(text, date) {
   return observations;
 }
 
-function relevantCoachingMemory(limit = 5) {
-  return COACHING_CATEGORIES.flatMap(category => relevantByCategory(category, limit)).slice(0, limit);
+function relevantCoachingMemory(limit = 8) {
+  return COACHING_CATEGORIES
+    .flatMap(category => relevantByCategory(category, limit))
+    .sort((left, right) => String(right.updated_at || '').localeCompare(String(left.updated_at || '')))
+    .slice(0, limit);
 }
 
 function findMemory(memory = [], category, predicate = () => true) {
@@ -44,9 +47,32 @@ function recurringBarrier(text) {
   return memory(`barrier.${match[1]}`, 'recurring_barrier', { kind: match[1], label: `${match[1]}是近期反复出现的执行障碍` }, expiryInDays(30));
 }
 
+// A short workout is only considered useful after the user actually logs a workout.
+// The pending marker is scoped to today and expires with the logical day.
+function stageShortWorkout(date) {
+  remember('pending_strategy.short_workout', 'strategy_pending', { strategy: 'short_workout', date }, date, `${date} 23:59:59`);
+}
+
+function recordCompletedStrategy(date) {
+  const pending = relevantByCategory('strategy_pending', 1)[0];
+  if (!pending || pending.content?.strategy !== 'short_workout' || pending.content?.date !== date) return null;
+  const previous = relevantByCategory('strategy_evidence', 10)
+    .find(item => item.memory_key === 'strategy.short_workout');
+  const successCount = Number(previous?.content?.success_count || 0) + 1;
+  const evidence = {
+    strategy: 'short_workout',
+    success_count: successCount,
+    last_success_date: date,
+    label: `短版训练已帮助完成 ${successCount} 次`
+  };
+  remember('strategy.short_workout', 'strategy_evidence', evidence, date, expiryInDays(60));
+  forget('pending_strategy.short_workout');
+  return evidence;
+}
+
 function memory(key, category, content, expiresAt = null) { return { key, category, content, expires_at: expiresAt }; }
 function isExplicit(text) { return /更愿意|更喜欢|优先|最好|适合我|以后|每次.*就/.test(text); }
 function expiryInDays(days) { const date = new Date(); date.setDate(date.getDate() + days); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} 23:59:59`; }
 function chineseNumber(value) { const map = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }; return /^\d+$/.test(String(value)) ? Number(value) : map[value]; }
 
-module.exports = { observeCoachingMemory, relevantCoachingMemory, findMemory };
+module.exports = { observeCoachingMemory, relevantCoachingMemory, findMemory, stageShortWorkout, recordCompletedStrategy };

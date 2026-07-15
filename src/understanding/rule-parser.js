@@ -29,9 +29,9 @@ function parseRuleMessage(text = '') {
   }
 
   const minutes = t.match(/(?:只有|大概|约)?\s*(\d{1,3})\s*分钟/);
-  if (/加班|没时间|赶时间|只有.*分钟/.test(t) && minutes) return understanding({ ...base, intent: 'short_workout_request', operation: 'query', confidence: 0.95, entities: { available_minutes: Number(minutes[1]) }, user_state_signals: { ...signals, available_minutes: Number(minutes[1]), work_stress: 7 } });
+  if (/加班|没时间|赶时间|只有.*分钟/.test(t) && minutes) return understanding({ ...base, intent: 'short_workout_request', operation: 'query', confidence: 0.95, entities: { text: t, available_minutes: Number(minutes[1]) }, user_state_signals: { ...signals, available_minutes: Number(minutes[1]), work_stress: 7 } });
   if (/累死|累爆|精疲力竭|身体很累/.test(t)) return understanding({ ...base, intent: 'user_fatigued', operation: 'none', confidence: 0.9, user_state_signals: { ...signals, energy: Math.min(Number(signals.energy || 5), 2), notes: t } });
-  if (/不想练|不想去|懒得练|不想动|想躺|算了吧|不去了/.test(t)) return understanding({ ...base, intent: 'user_lazy', operation: 'none', confidence: 0.95 });
+  if (/不想练|不想去|懒得练|不想动|想躺|算了吧|不去了/.test(t)) return understanding({ ...base, intent: 'user_lazy', operation: 'none', confidence: 0.95, entities: { text: t } });
   if (/焦虑|难受|压力大|崩溃|害怕|内疚|吃多了|胖了怎么办/.test(t)) return understanding({ ...base, intent: 'user_anxious', operation: 'none', confidence: 0.9 });
 
   if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, write_operation: { type: 'upsert_checkin', values: signals } });

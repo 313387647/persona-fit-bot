@@ -14,7 +14,7 @@ const { polishReply } = require('../llm/reply-polisher');
 const { activeSkill } = require('./skill-manager');
 const events = require('../services/event-log-service');
 const { remember, relevantByCategory, forget } = require('../memory/conversation-memory-service');
-const { observeCoachingMemory } = require('../memory/coaching-memory-service');
+const { observeCoachingMemory, stageShortWorkout, recordCompletedStrategy } = require('../memory/coaching-memory-service');
 const { completeCommitments } = require('../memory/commitment-service');
 const channel = require('../channels');
 
@@ -47,20 +47,29 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding });
   let state = withSignals(buildCoachingState({ date, config }), understanding.state_signals); const stateBeforeAction = state;
   let action = { executed: false };
+  let strategyOutcome = null;
   const shouldStageConfirmation = understanding.intent === 'reschedule_request' && Number(understanding.confidence) >= 0.8;
   const observation = observationWrite(understanding);
   const executableUnderstanding = observation || understanding;
   if (observation || canWrite(understanding) || shouldStageConfirmation) {
     action = execute({ understanding: executableUnderstanding, date, workoutType: state.context.workoutType, config });
-    if (understanding.intent === 'workout_log') completeCommitments(date, 'workout');
+    if (action.type === 'log_workout') {
+      strategyOutcome = recordCompletedStrategy(date);
+      completeCommitments(date, 'workout');
+    }
     if (understanding.intent === 'weight_log') completeCommitments(date, 'weight');
     events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped' });
+    if (strategyOutcome) events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_outcome_recorded', payload: strategyOutcome, status: 'done' });
     state = withSignals(buildCoachingState({ date, config }), understanding.state_signals);
     state.interruption_days_before_action = stateBeforeAction.interruption_days;
     state.had_active_workout_commitment = stateBeforeAction.active_commitment?.commitment_type === 'workout';
   }
   let decision = needsClarification(understanding) ? clarificationDecision(understanding) : decide({ understanding, state, config });
   const checked = validateDecision(decision, state.safety); decision = checked.decision;
+  if (decision.move === 'offer_short_workout' && decision.options?.[0]?.exercises?.length) {
+    stageShortWorkout(date);
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_staged', payload: { strategy: 'short_workout', date }, status: 'done' });
+  }
   events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety } });
   const draft = renderDecision({ decision, state, action, understanding });
   const renderer = await polishReply({ scene: renderingScene(understanding, decision), draft, userText: text, state, decision, persona: activeSkill(config).profile, config, fetchImpl });
