@@ -36,6 +36,7 @@ const workouts = require('../src/services/workout-service');
   assert(planReminder({ eventType: 'training_card', state, date: tomorrow }).reason !== 'user_declined', 'A refusal today must not suppress a future training day.');
 
   resetDb({ confirmed: true });
+  prepareRescheduleFixture(today, tomorrow, config);
   const sourceWorkout = workouts.todayWorkout(config, today).type;
   assert(sourceWorkout, 'Reschedule test requires a scheduled workout on the current logical day.');
   result = await handleText({ text: '今天改期到明天。' }); assert(result.action.result.staged, 'Reschedule request must stage a target date.');
@@ -65,3 +66,24 @@ const workouts = require('../src/services/workout-service');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 function count(table) { return withDb(db => db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count); }
 function assert(value, message) { if (!value) throw new Error(message); }
+
+// Keep the reschedule path independent from the weekday on which the suite runs.
+function prepareRescheduleFixture(today, tomorrow, config) {
+  if (!workouts.todayWorkout(config, today).type) {
+    withDb(db => db.prepare(`INSERT INTO plan_adjustments(
+      logical_date, from_date, to_date, workout_type, adjustment_type,
+      reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
+    ) VALUES (?, ?, ?, 'Upper A', 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
+      addDays(today, -1), addDays(today, -1), today
+    ));
+  }
+  const target = workouts.todayWorkout(config, tomorrow);
+  if (target.type) {
+    withDb(db => db.prepare(`INSERT INTO plan_adjustments(
+      logical_date, from_date, to_date, workout_type, adjustment_type,
+      reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
+    ) VALUES (?, ?, ?, ?, 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
+      tomorrow, tomorrow, addDays(tomorrow, 2), target.type
+    ));
+  }
+}

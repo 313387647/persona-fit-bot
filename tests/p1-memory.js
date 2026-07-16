@@ -17,6 +17,7 @@ const { remember } = require('../src/memory/conversation-memory-service');
   resetDb({ confirmed: true });
   const config = loadConfig();
   const today = logicalDate();
+  seedCurrentPlan(today);
 
   let result = await handleText({ text: '加班时我更愿意做短版，别直接让我改期。' });
   assert(result.reply.includes('加班时优先短版训练') && result.state.relevant_memory.some(item => item.category === 'preferred_strategy'), 'An explicit overtime preference must persist and be acknowledged.');
@@ -44,12 +45,14 @@ const { remember } = require('../src/memory/conversation-memory-service');
   assert(withDb(db => db.prepare('SELECT COUNT(*) AS count FROM meals').get().count) === 1, 'Long-term memory must not displace a pending meal confirmation.');
 
   resetDb({ confirmed: true });
+  seedCurrentPlan(today);
   result = await handleText({ text: '我经常因为加班断训练。' });
   assert(result.state.relevant_memory.some(item => item.category === 'recurring_barrier' && item.content.kind === '加班'), 'A recurring overtime barrier must persist as bounded coaching memory.');
   result = await handleText({ text: '今天加班，不想去。' });
   assert(result.decision.move === 'offer_short_workout' && result.decision.reason.includes('反复遇到') && result.reply.includes('加班这关不硬扛'), 'A known recurring overtime barrier must make a later short-workout decision more concrete.');
 
   resetDb({ confirmed: true });
+  seedCurrentPlan(today);
   result = await handleText({ text: '今天加班，只有20分钟。' });
   assert(result.decision.move === 'offer_short_workout', 'A concrete time constraint must stage a short-workout strategy.');
   assert(withDb(db => db.prepare("SELECT COUNT(*) AS count FROM conversation_memory WHERE memory_key = 'pending_strategy.short_workout'").get().count) === 1, 'A short-workout offer must create a same-day pending strategy marker.');
@@ -60,6 +63,7 @@ const { remember } = require('../src/memory/conversation-memory-service');
   assert(withDb(db => db.prepare("SELECT COUNT(*) AS count FROM conversation_memory WHERE memory_key = 'pending_strategy.short_workout'").get().count) === 0, 'Completed strategy evidence must close its pending marker.');
 
   resetDb({ confirmed: true });
+  seedCurrentPlan(today);
   remember('strategy.short_workout', 'strategy_evidence', { strategy: 'short_workout', success_count: 2, last_success_date: today, label: '短版训练已帮助完成 2 次' }, today);
   result = await handleText({ text: '今天加班，只有20分钟。' });
   assert(result.decision.reason.includes('已验证有效') && result.reply.includes('上次短版有效'), 'Proven short-workout evidence must influence a later overtime decision.');
@@ -73,3 +77,12 @@ const { remember } = require('../src/memory/conversation-memory-service');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 
 function assert(value, message) { if (!value) throw new Error(message); }
+
+function seedCurrentPlan(today) {
+  withDb(db => db.prepare(`INSERT INTO plan_adjustments(
+    logical_date, from_date, to_date, workout_type, adjustment_type,
+    reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
+  ) VALUES (?, ?, ?, 'Upper A', 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
+    require('../src/utils/date').addDays(today, -1), require('../src/utils/date').addDays(today, -1), today
+  ));
+}

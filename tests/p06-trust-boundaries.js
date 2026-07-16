@@ -20,6 +20,7 @@ const app = require('../src/core/app');
   const tomorrow = addDays(today, 1);
 
   resetDb({ confirmed: true });
+  prepareTrainingDay(today, config);
   let result = await handleText({ text: '今天改期到明天。' });
   assert(result.action.result.staged, 'A reschedule should stage before conflict validation.');
   withDb(db => db.prepare(`INSERT INTO plan_adjustments(logical_date, from_date, to_date, workout_type, adjustment_type, reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at)
@@ -65,3 +66,13 @@ const app = require('../src/core/app');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
 
 function assert(value, message) { if (!value) throw new Error(message); }
+
+function prepareTrainingDay(today, config) {
+  if (require('../src/services/workout-service').todayWorkout(config, today).type) return;
+  withDb(db => db.prepare(`INSERT INTO plan_adjustments(
+    logical_date, from_date, to_date, workout_type, adjustment_type,
+    reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
+  ) VALUES (?, ?, ?, 'Upper A', 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
+    addDays(today, -1), addDays(today, -1), today
+  ));
+}

@@ -15,7 +15,8 @@ function parseRuleMessage(text = '') {
   const rpeCorrection = t.match(/(?:刚才|上一条)?.*?(?:训练)?.*?RPE\s*(?:改成|改为)\s*(\d{1,2})/i);
   if (rpeCorrection) return understanding({ ...base, intent: 'workout_rpe_correction', operation: 'correct', confidence: 0.95, entities: { rpe: Number(rpeCorrection[1]) }, write_operation: { type: 'correct_latest_workout_rpe', rpe: Number(rpeCorrection[1]) } });
 
-  const requestsReschedule = /改期|改到|换到.*(?:明天|后天|周[一二三四五六日])/.test(t) && !/(?:别|不要|不).{0,6}(?:改期|改到|换到)/.test(t);
+  const temporalReference = /后天|明天|明早|今晚|晚点|下周[一二三四五六日天]|这周末|本周末|下个月第(?:一|1)周|\d{1,2}\s*月\s*\d{1,2}\s*[日号]?|(?:\d+|[一二两三四五六七八九十]{1,3})\s*(?:个)?小时后|下班(?:后|以后)|(?:\d{1,2}|[一二两三四五六七八九十]{1,3})\s*点/;
+  const requestsReschedule = /改期|改到|换到/.test(t) && temporalReference.test(t) && !/(?:别|不要|不).{0,6}(?:改期|改到|换到)/.test(t);
   if (requestsReschedule) {
     const temporal = parseTemporalReference(t, { commitmentType: 'workout' });
     return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.94, requires_confirmation: true, entities: { text: t, ...temporal }, write_operation: { type: 'stage_reschedule', requested_text: t, ...temporal } });
@@ -35,7 +36,7 @@ function parseRuleMessage(text = '') {
   if (/焦虑|难受|压力大|崩溃|害怕|内疚|吃多了|胖了怎么办/.test(t)) return understanding({ ...base, intent: 'user_anxious', operation: 'none', confidence: 0.9 });
 
   if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, write_operation: { type: 'upsert_checkin', values: signals } });
-  if (!/可能|尽量|看情况/.test(t) && /(?:我)?(?:今晚|明早|明天|后天|晚点|\d{1,2}点|[一二三四五六七八九十]点).*(?:去练|去健身房|训练|锻炼|记录|称重|补训练)/.test(t)) {
+  if (!/可能|尽量|看情况/.test(t) && temporalReference.test(t) && /(?:去练|去健身房|训练|锻炼|记录|称重|补训练)/.test(t)) {
     const type = /称重/.test(t) ? 'weight' : /记录/.test(t) ? 'record' : 'workout';
     const temporal = parseTemporalReference(t, { commitmentType: type });
     return understanding({ ...base, intent: 'commitment', operation: 'create', confidence: 0.94, entities: { text: t, commitment_type: type, ...temporal }, write_operation: { type: 'create_commitment', commitment_type: type, text: t, ...temporal } });
