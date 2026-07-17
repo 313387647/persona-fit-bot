@@ -1,4 +1,8 @@
 {
+  "quiet_hours": {
+    "start": "22:30",
+    "end": "07:00"
+  },
   "reminders": [
     {
       "event_type": "morning_checkin",

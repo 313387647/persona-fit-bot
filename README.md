@@ -11,6 +11,7 @@ Catgirl fitness is only the default skill. The core app is persona-neutral.
 ```bash
 npm install
 npm run setup
+npm run configure
 npm run init-db
 npm run doctor
 npm run test:smoke
@@ -21,6 +22,7 @@ Without WeChat configuration, replies go to console.
 ## Commands
 
 - `npm run setup`: copy example configs to editable configs without overwriting user files.
+- `npm run configure`: interactively update basic profile, goals, reminder times, and persona without editing JSON; existing configs are backed up first.
 - `npm run doctor`: check config, database, channel, active skill, installed skills, and LLM mode.
 - `npm run config:validate`: validate local JSON config shape.
 - `npm run schedule:list`: show scheduler events and cron expressions.

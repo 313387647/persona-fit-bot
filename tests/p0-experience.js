@@ -2,7 +2,7 @@ const path = require('path');
 process.env.PERSONA_FIT_DB_PATH = path.join('tmp', 'p0-experience-test.db');
 process.env.PERSONA_FIT_CHANNEL = 'console';
 process.env.PERSONA_FIT_LLM = 'off';
-const { setupConfig, loadConfig } = require('../src/utils/config'); const { resetDb, withDb } = require('../src/db/db'); const { parseRuleMessage } = require('../src/understanding/rule-parser'); const { handleText } = require('../src/core/orchestrator'); const { buildCoachingState } = require('../src/state/coaching-state-service'); const { evaluateSafety } = require('../src/coaching/safety-policy'); const { planReminder } = require('../src/reminders/reminder-planner');
+const { setupConfig, loadConfig } = require('../src/utils/config'); const { resetDb, withDb } = require('../src/db/db'); const { logicalDate, addDays } = require('../src/utils/date'); const { parseRuleMessage } = require('../src/understanding/rule-parser'); const { handleText } = require('../src/core/orchestrator'); const { buildCoachingState } = require('../src/state/coaching-state-service'); const { evaluateSafety } = require('../src/coaching/safety-policy'); const { planReminder } = require('../src/reminders/reminder-planner');
 
 (async () => {
   setupConfig(); resetDb({ confirmed: true }); const config = loadConfig();
@@ -31,7 +31,7 @@ const { setupConfig, loadConfig } = require('../src/utils/config'); const { rese
   resetDb({ confirmed: true });
   withDb(db => {
     const insert = db.prepare('INSERT INTO weight_logs(date, weight_kg) VALUES (?, ?)');
-    for (let offset = 0; offset < 14; offset += 1) insert.run(`2026-07-${String(offset + 1).padStart(2, '0')}`, 98 + ((offset % 2) * 0.1));
+    for (let offset = 0; offset < 14; offset += 1) insert.run(addDays(logicalDate(), offset - 13), 98 + ((offset % 2) * 0.1));
   });
   result = await handleText({ text: '98.1kg' }); assert(result.reply.includes('近两周趋势基本没动') && !result.reply.includes('少吃'), 'A two-week plateau should avoid an impulsive restriction recommendation.');
   resetDb({ confirmed: true });

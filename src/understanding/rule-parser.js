@@ -7,6 +7,12 @@ function parseRuleMessage(text = '') {
   const base = { entities: {}, user_state_signals: signals };
   if (!t) return understanding({ ...base, intent: 'unknown', confidence: 0.1 });
 
+  if (/你记得我什么|记得我哪些|查看(?:我的)?记忆|列出(?:我的)?记忆/.test(t)) return understanding({ ...base, intent: 'memory_list', operation: 'query', confidence: 0.99, write_operation: { type: 'list_memory' } });
+  if (/恢复(?:长期)?记忆|继续记住(?:我的)?偏好|重新开启记忆/.test(t)) return understanding({ ...base, intent: 'memory_resume', operation: 'update', confidence: 0.99, write_operation: { type: 'set_memory_capture', paused: false } });
+  if (/以后不要记|暂停(?:长期)?记忆|别再记住(?:我的)?偏好/.test(t)) return understanding({ ...base, intent: 'memory_pause', operation: 'update', confidence: 0.99, write_operation: { type: 'set_memory_capture', paused: true } });
+  if (/(?:忘掉|删除|清除).*(?:加班|出差|周末|提醒|催|语气|毒舌|温柔|短版)/.test(t)) return understanding({ ...base, intent: 'memory_forget', operation: 'update', confidence: 0.98, entities: { text: t }, write_operation: { type: 'forget_memory', text: t } });
+  if (/为什么.*(?:短版|恢复|改期|这样安排|这么安排|提醒|催)|为什么今天/.test(t)) return understanding({ ...base, intent: 'decision_explain', operation: 'query', confidence: 0.98, write_operation: { type: 'explain_latest_decision' } });
+
   const correction = t.match(/刚才(?:的)?(?:不是|不对)[^，,。]*?(鸡腿饭|鸡肉饭|鸡肉|鸡腿)[，,，。\s]*(?:是|改成|应该是)?\s*(牛肉饭|牛肉|[^，,。]{2,20})/);
   if (correction) return understanding({ ...base, intent: 'meal_correction', operation: 'correct', confidence: 0.96, entities: { from: correction[1], to: correction[2] }, write_operation: { type: 'correct_latest_meal', replacement: correction[2] } });
   const undo = t.match(/撤销(?:刚才|刚刚|今天|上一条)?(?:的)?(午饭|晚饭|体重|训练)/);
@@ -60,7 +66,7 @@ function stateSignals(text) {
   const pain = text.match(/疼痛?\s*(\d{1,2})|(?:膝|腰|肩|胸|背).{0,5}(?:疼|刺痛)/); if (pain) out.pain = pain[1] ? Number(pain[1]) : 6;
   const minutes = text.match(/(\d{1,3})\s*分钟/); if (minutes && /时间|分钟|加班|练/.test(text)) out.available_minutes = Number(minutes[1]);
   if (/半小时/.test(text)) out.available_minutes = 30;
-  if (/加班|压力大/.test(text)) out.work_pressure = 4;
+  if (/(?:今天|今晚|现在|正在|刚刚?|目前).{0,8}(?:加班|压力大)|加班(?:了|中|到\d|到[一二两三四五六七八九十]+点)/.test(text)) out.work_pressure = 4;
   if (Object.keys(out).length) out.notes = text;
   return out;
 }

@@ -6,6 +6,7 @@ function decide({ understanding, state, config }) {
   const checkin = state.readiness.checkin || state.readiness || {};
   const interruption = state.interruption_days_before_action ?? state.interruption_days;
   const base = { goal: '保持可持续执行', reason: '', options: [], must_include: [], must_avoid: [], follow_up: null };
+  if (['memory_list', 'memory_forget', 'memory_pause', 'memory_resume', 'decision_explain'].includes(understanding.intent)) return { ...base, move: 'acknowledge_and_continue', reason: '用户正在管理教练记忆或查看决策依据。', options: [], follow_up: null };
   if (safety.pain) return { ...base, move: 'recommend_recovery', reason: '用户报告疼痛，先保护恢复，不增加训练量。', options: ['今天休息或轻松步行', '记录疼痛位置与程度'], must_avoid: ['加重量', '高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (safety.high_rpe) return { ...base, move: 'recommend_recovery', reason: '连续两次 RPE 很高，下一次先恢复，不增加训练量。', options: ['恢复日', '轻松步行和睡眠优先'], must_avoid: ['加重量', '加组数'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (Number(checkin.soreness || 0) >= 6) return { ...base, move: 'recommend_recovery', reason: '酸痛明显，今天不拿恢复去赌训练质量。', options: ['步行和轻拉伸', '明天再评估'], must_avoid: ['腿部高强度训练'], follow_up: { type: 'checkin', after_hours: 24 } };

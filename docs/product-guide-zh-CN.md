@@ -59,11 +59,12 @@ flowchart LR
 ```bash
 npm install
 npm run setup
+npm run configure
 npm run init-db
 npm run doctor
 ```
 
-`setup` 只会把 `config/*.example.json` 复制成可编辑的本地 `config/*.json`，不会覆盖既有配置。`doctor` 会检查配置、SQLite、当前渠道、Skill 和 LLM 开关。
+`setup` 只会把 `config/*.example.json` 复制成可编辑的本地 `config/*.json`，不会覆盖既有配置。`configure` 会在终端逐项询问基本档案、目标、提醒时间、每日主动跟进上限和 Skill；确认后才写入，并先备份已有配置。`doctor` 会检查配置、SQLite、当前渠道、Skill 和 LLM 开关。
 
 没有微信配置时，先用 Console 模式验证：
 
@@ -147,6 +148,10 @@ node src/index.js message "练完了，卧推20 10 10 8，RPE 7"
 
 ```json
 {
+  "quiet_hours": {
+    "start": "22:30",
+    "end": "07:00"
+  },
   "reminders": [
     { "event_type": "morning_checkin", "time": "07:30", "enabled": true },
     { "event_type": "lunch", "time": "12:00", "enabled": true },
@@ -171,7 +176,21 @@ node src/index.js message "练完了，卧推20 10 10 8，RPE 7"
 npm run schedule:list
 ```
 
-### 4.5 `config/persona.json`
+`quiet_hours` 支持跨午夜时段。静态提醒和承诺跟进共享每日主动消息额度；用户刚主动聊过、处于勿扰时段或额度已满时，系统会静默或延后，而不是连续催促。用户明确表达“每天最多提醒 1 次”等偏好后，该偏好也会参与额度判断。
+
+### 4.5 长期记忆控制
+
+系统只保存会影响后续教练安排的明确偏好和反复障碍。用户可直接在对话中控制它：
+
+- `你记得我什么？`：列出当前可见记忆。
+- `忘掉我加班时喜欢短版`：删除对应记忆。
+- `以后不要记我的长期偏好`：暂停新增长期偏好记忆；体重、饮食和训练记录不受影响。
+- `恢复记忆`：恢复长期偏好记忆。
+- `为什么今天给我短版？`：说明最近一次决定的原因，以及用到了哪些记忆。
+
+偏好句中的“加班”不会被当成今天正在加班，也不会误写成当天状态。长期记忆不会自行修改热量目标或长期训练计划。
+
+### 4.6 `config/persona.json`
 
 ```json
 {
@@ -186,7 +205,7 @@ npm run schedule:list
 
 自动化测试可用 `PERSONA_FIT_ACTIVE_SKILL=<skill-id>` 临时覆盖当前人格，不会写回 `persona.json`。
 
-### 4.6 `config/channels.json`
+### 4.7 `config/channels.json`
 
 Console 是零配置默认值：
 
@@ -256,7 +275,7 @@ Console 是零配置默认值：
 
 命令式 adapter 只有出站职责；入站桥仍需调用本项目的通用入口，见第 6 节。
 
-### 4.7 `config/llm.json`
+### 4.8 `config/llm.json`
 
 ```json
 {

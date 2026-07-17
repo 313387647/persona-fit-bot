@@ -37,6 +37,7 @@ function skillCreateOptions(args) {
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'setup') console.log(await app.setup());
+  else if (cmd === 'configure') console.log(await app.configure());
   else if (cmd === 'doctor') console.log(app.doctor({ json: args.includes('--json') }));
   else if (cmd === 'init-db') console.log(app.initDatabase());
   else if (cmd === 'start') {
@@ -70,7 +71,7 @@ async function main() {
   else if (cmd === 'db' && args[0] === 'reset') console.log(app.resetDatabase({ confirmed: args.includes('--yes') }));
   else if (cmd === 'migrate' && args[0] === 'gym') console.log(app.migrateGym(valueAfter(args, '--source'), { confirmed: args.includes('--yes') }));
   else {
-    console.log('Commands: setup, doctor, start, init-db, message, incoming, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, llm status/test, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
+    console.log('Commands: setup, configure, doctor, start, init-db, message, incoming, reminder, skill list/info/use/show/validate/create, config validate, channel test/status, llm status/test, schedule list, db counts/summary/backup/export/import/reset, migrate gym --source <db> [--yes]');
     process.exitCode = cmd ? 1 : 0;
   }
 }

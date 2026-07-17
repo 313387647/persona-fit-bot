@@ -38,7 +38,7 @@ function prepareReminder({ eventType, date, config, context, force = false }) {
   if (['pre_workout', 'training_card'].includes(eventType) && !context.isTrainingDay && !force) {
     return { skipped: true, scene: 'rest_day', facts: { eventType, context } };
   }
-  if (eventType === 'training_card') return { skipped: false, scene: 'training_card', facts: { workoutCard: workoutCard(config, date, true), context } };
+  if (eventType === 'training_card') return { skipped: false, scene: 'training_card', facts: { workoutCard: workoutCard(config, date), context } };
   if (eventType === 'evening_summary') return { skipped: false, scene: 'evening_summary', facts: { summary: dailySummary(date, config), context } };
   if (eventType === 'weekly_summary') return { skipped: false, scene: 'weekly_summary', facts: { summary: weeklySummary(weekStartFor(date), config), context } };
   return { skipped: false, scene: eventType, facts: { context } };

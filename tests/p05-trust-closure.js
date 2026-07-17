@@ -24,7 +24,10 @@ const workouts = require('../src/services/workout-service');
   result = await handleText({ text: '明天七点去练。' }); const commitment = withDb(db => db.prepare('SELECT * FROM commitments').get());
   assert(result.action.executed && commitment.target_date === tomorrow && /19:00:00$/.test(commitment.due_at), 'Timed future commitment must persist target date and due time.');
   assert(dueFollowups({ now: `${today} 23:59:59` }).length === 0, 'Future commitment must not follow up early.');
-  withDb(db => db.prepare("UPDATE commitments SET due_at = datetime('now','localtime','-1 minute'), next_followup_at = datetime('now','localtime','-1 minute')").run());
+  withDb(db => {
+    db.prepare("UPDATE commitments SET due_at = datetime('now','localtime','-1 minute'), next_followup_at = datetime('now','localtime','-1 minute')").run();
+    db.prepare('DELETE FROM action_events').run();
+  });
   const due = await app.handleDueFollowups(); assert(due.length === 1 && due[0].status === 'sent', 'Due commitment must generate one follow-up.');
 
   resetDb({ confirmed: true });

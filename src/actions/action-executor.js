@@ -4,6 +4,7 @@ const meals = require('../services/meal-service');
 const workouts = require('../services/workout-service');
 const { undoLatest } = require('./undo-service');
 const { addDays, localDateTime } = require('../utils/date');
+const memoryControl = require('../memory/memory-control-service');
 
 function execute({ understanding, date, workoutType, config = {} }) {
   const operation = understanding.write_operation;
@@ -20,6 +21,10 @@ function execute({ understanding, date, workoutType, config = {} }) {
   if (operation.type === 'close_active_commitments') return done(operation.type, closeActiveCommitments(operation.reason, date));
   if (operation.type === 'stage_reschedule') return done(operation.type, stageReschedule(date, operation, config));
   if (operation.type === 'confirm_reschedule') return done(operation.type, confirmReschedule(date, config));
+  if (operation.type === 'list_memory') return done(operation.type, memoryControl.listMemories());
+  if (operation.type === 'forget_memory') return done(operation.type, memoryControl.forgetMatching(operation.text));
+  if (operation.type === 'set_memory_capture') return done(operation.type, memoryControl.setPaused(operation.paused, date));
+  if (operation.type === 'explain_latest_decision') return done(operation.type, memoryControl.explainLatestDecision());
   return { executed: false, reason: 'confirmation_required_or_unknown' };
 }
 

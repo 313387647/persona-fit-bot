@@ -1,8 +1,10 @@
 const { remember, relevantByCategory, forget } = require('./conversation-memory-service');
+const { isPaused } = require('./memory-control-service');
 
 const COACHING_CATEGORIES = ['preferred_strategy', 'follow_up_preference', 'tone_preference', 'recurring_barrier', 'strategy_evidence'];
 
 function observeCoachingMemory(text, date) {
+  if (isPaused()) return [];
   const value = String(text || '').trim();
   const observations = [overtimeStrategy(value), followUpPreference(value), tonePreference(value), recurringBarrier(value)].filter(Boolean);
   for (const observation of observations) remember(observation.key, observation.category, observation.content, date, observation.expires_at || null);

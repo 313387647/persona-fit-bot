@@ -10,6 +10,10 @@ function renderDecision({ decision, state, action, understanding = {} }) {
   if (decision.move === 'recommend_recovery') return `今天先不硬顶。\n${decision.reason}\n做轻松步行、拉伸或休息；疼痛加重请停止训练并寻求专业医疗建议。`;
   if (decision.move === 'review_and_restart') return '中断几天不需要补齐所有记录。\n今天只做一件小事：走 20 分钟，或报一餐。明天我再接着带你回节奏。';
   if (decision.move === 'acknowledge_and_continue' || decision.move === 'request_record' || decision.move === 'celebrate_consistency') {
+    if (action?.type === 'list_memory') return memoryListReply(action.result);
+    if (action?.type === 'forget_memory') return memoryForgetReply(action.result);
+    if (action?.type === 'set_memory_capture') return action.result.paused ? '已暂停长期偏好记忆。\n体重、饮食和训练记录仍会正常保存；恢复时对我说「恢复记忆」。' : '长期偏好记忆已恢复。\n以后只保存你明确表达、会影响教练安排的偏好。';
+    if (action?.type === 'explain_latest_decision') return decisionExplanationReply(action.result);
     if (action?.type === 'correct_latest_workout_rpe') return `已把上一条训练的 RPE 改为 ${action.result.rpe}。\n后续训练量会按这个疲劳记录判断。`;
     if (action?.result?.corrected) return `已把刚才那餐改成${action.result.replacement}，没有新增记录。`;
     if (action?.result?.undone) return `已撤销刚才的${action.result.target}记录。`;
@@ -75,6 +79,20 @@ function shortWorkoutTitle(decision, state) {
 function memoryReply(observations) {
   const labels = observations.map(item => item.content?.label).filter(Boolean);
   return labels.length ? `记住了：${labels.join('；')}。\n以后我会按这个方式带你，不用每次重新解释。` : '记住了。\n以后我会让这个偏好真正影响安排。';
+}
+function memoryListReply(items = []) {
+  if (!items.length) return '目前没有保存长期教练记忆。\n体重、饮食和训练记录不属于这里，不受影响。';
+  return ['我目前记得：', ...items.slice(0, 8).map((item, index) => `${index + 1}. ${item.content?.label || item.key}`), '要删除哪条，直接说「忘掉……」。'].join('\n');
+}
+function memoryForgetReply(result = {}) {
+  if (!result.deleted) return '没有找到对应的长期记忆，所以没有删除任何内容。\n可以先问「你记得我什么？」';
+  const labels = (result.items || []).map(item => item.content?.label).filter(Boolean);
+  return `已忘掉：${labels.join('；') || `${result.deleted} 条记忆`}。\n之后不会再用它影响安排。`;
+}
+function decisionExplanationReply(result = {}) {
+  if (!result.found) return '目前还没有上一条可解释的教练安排。';
+  const memory = result.memory?.length ? `\n参考记忆：${result.memory.slice(0, 2).join('；')}。` : '';
+  return `刚才这样安排，是因为：${result.reason || '当前状态和已确认计划。'}${memory}\n你可以要求短版、改期或恢复，我不会偷偷改长期计划。`;
 }
 function prefersGentleTone(state) { return state.relevant_memory?.some(item => item.category === 'tone_preference' && item.content?.style === 'gentle'); }
 function formatPlan(title, plan, end = '练完回我：完成情况 + RPE。', guidance = '') { if (!plan?.exercises?.length) return `${title}\n今天没有固定训练，走 20 分钟也算完成。`; return [title, plan.type || '训练', ...plan.exercises.map((x, i) => `${i + 1}. ${x.name} ${x.target}`), guidance, end].filter(Boolean).join('\n'); }

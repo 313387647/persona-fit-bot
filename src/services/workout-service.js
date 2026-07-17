@@ -18,13 +18,9 @@ function todayWorkout(config, date) {
   return { type, exercises: type ? config['fitness.goal'].training.workouts[type] || [] : [] };
 }
 
-function workoutCard(config, date, fallback = true) {
+function workoutCard(config, date) {
   let workout = todayWorkout(config, date);
-  if (!workout.type && fallback) {
-    const names = Object.keys(config['fitness.goal'].training.workouts);
-    workout = { type: names[0], exercises: config['fitness.goal'].training.workouts[names[0]] };
-  }
-  if (!workout.type) return 'No planned workout today.';
+  if (!workout.type) return '今天没有已确认训练。可以休息、安排短版，或先选择一套训练计划。';
   return [
     workout.type,
     ...workout.exercises.map((exercise, index) => `${index + 1}. ${exercise.name} ${exercise.target}`),

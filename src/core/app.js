@@ -23,11 +23,15 @@ const { evaluateSafety } = require('../coaching/safety-policy');
 const { planReminder } = require('../reminders/reminder-planner');
 const { renderDecision } = require('../persona/persona-renderer');
 const commitments = require('../memory/commitment-service');
+const { evaluateProactiveMessage } = require('../reminders/proactive-message-policy');
+const { configureInteractive } = require('./config-wizard');
 
 async function setup() {
   const created = setupConfig();
   return `Setup complete. Created: ${created.length ? created.join(', ') : 'none'}`;
 }
+
+async function configure() { return configureInteractive(); }
 
 function validate() {
   const config = loadConfig();
@@ -162,7 +166,6 @@ async function handleIncoming(input) {
 async function handleDueFollowups() {
   const config = loadConfig();
   const max = Number(config.persona?.coaching_policy?.follow_up_limit_per_day || 2);
-  const dailyNudgeLimit = Number(config.persona?.coaching_policy?.daily_nudge_limit || 4);
   commitments.expireExhaustedFollowups({ max });
   const due = commitments.dueFollowups({ max });
   const results = [];
@@ -172,12 +175,16 @@ async function handleDueFollowups() {
       results.push({ commitmentId: commitment.id, status: 'completed' });
       continue;
     }
-    if (!reminders.canSendProactiveNudge(logicalDate(), dailyNudgeLimit)) {
-      commitments.deferFollowup(commitment.id);
-      results.push({ commitmentId: commitment.id, status: 'deferred', reason: 'daily_nudge_limit' });
+    const date = logicalDate();
+    const state = buildCoachingState({ date, config });
+    state.safety = evaluateSafety(state);
+    const proactive = evaluateProactiveMessage({ date, state, config, eventType: 'commitment_followup' });
+    if (!proactive.allow) {
+      commitments.deferFollowup(commitment.id, proactive.reason);
+      results.push({ commitmentId: commitment.id, status: 'deferred', reason: proactive.reason });
       continue;
     }
-    const message = followupMessage(commitment);
+    const message = followupMessage(commitment, state);
     commitments.markFollowup(commitment.id, 'sent', { message });
     withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent) VALUES ('out', 'commitment_followup', ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id })));
     await channel.send(message, config);
@@ -194,9 +201,10 @@ function commitmentSatisfied(commitment) {
   });
 }
 
-function followupMessage(commitment) {
+function followupMessage(commitment, state = {}) {
   if (commitment.commitment_type === 'weight') return '你之前说今天会称重。还没来得及也没关系，明早补一次就行；要改时间直接告诉我。';
   if (commitment.commitment_type === 'record') return '你之前说会补记录。现在方便补一条吗？不方便就改时间，我不会追着催。';
+  if (state.safety?.pain || state.safety?.high_rpe) return '你之前约了训练，但当前恢复状态不适合硬顶。今天可以改成恢复、短版或改期，告诉我你的选择。';
   return '你之前说会去训练。现在还方便吗？可以做短版、改期，或者今天恢复，直接选一个就行。';
 }
 
@@ -209,7 +217,7 @@ async function handleReminder(eventType, force = false) {
   const date = logicalDate();
   const state = buildCoachingState({ date, config });
   state.safety = evaluateSafety(state);
-  const planned = planReminder({ eventType, state, date });
+  const planned = planReminder({ eventType, state, date, config });
   if (!planned.send && !force) return `提醒已跳过：${planned.reason}`;
   if (planned.reason === 'commitment' && !force) {
     const message = '你之前说今天会训练。现在还方便去吗？\n不方便就直接说改期或今天不练，我会按你的选择调整，不追着催。';
@@ -246,4 +254,4 @@ function imageFailureReply(status) {
   return '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
 }
 
-module.exports = { setup, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, handleDueFollowups, startChannelListener, skills, dbPath };
+module.exports = { setup, configure, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, handleDueFollowups, startChannelListener, skills, dbPath };
