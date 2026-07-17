@@ -6,14 +6,14 @@ const { todayWorkout } = require('../services/workout-service');
 const { parseExerciseReport } = require('../services/exercise-report-parser');
 
 async function parseMessage({ text, config }) {
-  const rule = parseRuleMessage(text);
+  const rule = parseRuleMessage(text, config);
   if (rule.intent === 'workout_log') return enrichWorkoutReport(rule, text, config);
   return rule.confidence >= 0.8 || rule.write_operation ? rule : parseWithLlm({ text, config, fallback: rule });
 }
 
 function enrichWorkoutReport(result, text, config = {}) {
   const training = config['fitness.goal']?.training || {};
-  const planned = todayWorkout(config, logicalDate()).exercises || [];
+  const planned = todayWorkout(config, logicalDate(new Date(), config)).exercises || [];
   const allExercises = Object.values(training.workouts || {}).flat();
   const report = parseExerciseReport(text, { plannedExercises: planned, allExercises });
   return understanding({

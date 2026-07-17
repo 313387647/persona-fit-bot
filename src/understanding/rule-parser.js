@@ -1,7 +1,7 @@
 const { understanding } = require('./schemas');
 const { parseTemporalReference } = require('../utils/date');
 
-function parseRuleMessage(text = '') {
+function parseRuleMessage(text = '', config = {}) {
   const t = String(text).trim();
   const signals = stateSignals(t);
   const base = { entities: {}, user_state_signals: signals };
@@ -24,7 +24,7 @@ function parseRuleMessage(text = '') {
   const temporalReference = /后天|明天|明早|今晚|晚点|下周[一二三四五六日天]|这周末|本周末|下个月第(?:一|1)周|\d{1,2}\s*月\s*\d{1,2}\s*[日号]?|(?:\d+|[一二两三四五六七八九十]{1,3})\s*(?:个)?小时后|下班(?:后|以后)|(?:\d{1,2}|[一二两三四五六七八九十]{1,3})\s*点/;
   const requestsReschedule = /改期|改到|换到/.test(t) && temporalReference.test(t) && !/(?:别|不要|不).{0,6}(?:改期|改到|换到)/.test(t);
   if (requestsReschedule) {
-    const temporal = parseTemporalReference(t, { commitmentType: 'workout' });
+    const temporal = parseTemporalReference(t, { commitmentType: 'workout', config });
     return understanding({ ...base, intent: 'reschedule_request', operation: 'update', confidence: 0.94, requires_confirmation: true, entities: { text: t, ...temporal }, write_operation: { type: 'stage_reschedule', requested_text: t, ...temporal } });
   }
   if (/已经练完|练完了/.test(t) && /别再提醒|不用再催|别催了/.test(t)) return understanding({ ...base, intent: 'workout_log', operation: 'create', confidence: 0.95, entities: { text: t, rpe: rpe(t) }, write_operation: { type: 'log_workout', text: t, rpe: rpe(t) } });
@@ -44,7 +44,7 @@ function parseRuleMessage(text = '') {
   if (Object.keys(signals).length) return understanding({ ...base, intent: 'daily_checkin', operation: 'update', confidence: 0.9, write_operation: { type: 'upsert_checkin', values: signals } });
   if (!/可能|尽量|看情况/.test(t) && temporalReference.test(t) && /(?:去练|去健身房|训练|锻炼|记录|称重|补训练)/.test(t)) {
     const type = /称重/.test(t) ? 'weight' : /记录/.test(t) ? 'record' : 'workout';
-    const temporal = parseTemporalReference(t, { commitmentType: type });
+    const temporal = parseTemporalReference(t, { commitmentType: type, config });
     return understanding({ ...base, intent: 'commitment', operation: 'create', confidence: 0.94, entities: { text: t, commitment_type: type, ...temporal }, write_operation: { type: 'create_commitment', commitment_type: type, text: t, ...temporal } });
   }
   const weight = t.match(/^(?:体重|今天|早上)?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|公斤)?$/i);

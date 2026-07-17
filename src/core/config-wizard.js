@@ -14,6 +14,7 @@ async function configureInteractive() {
     const answers = {};
     answers.display_name = await ask(ui, '称呼', current['user.profile'].display_name);
     answers.timezone = await ask(ui, '时区', current.app.timezone || current['user.profile'].timezone || 'Asia/Shanghai');
+    answers.logical_day_start = await askTime(ui, '逻辑日开始时间', current.app.logical_day_start || '06:00');
     answers.height_cm = await askNumber(ui, '身高(cm)', current['user.profile'].height_cm);
     answers.current_weight_kg = await askNumber(ui, '当前体重(kg)', current['fitness.goal'].current_weight_kg);
     answers.target_weight_kg = await askNumber(ui, '目标体重(kg)', current['fitness.goal'].target_weight_kg);
@@ -43,6 +44,7 @@ function buildBasicConfig(current, answers) {
   const next = JSON.parse(JSON.stringify(current));
   next.persona.coaching_policy ||= { follow_up_limit_per_day: 2, daily_nudge_limit: 4, prefer_choices: true, allow_playful_nudges: true, strict_after_repeated_miss: false };
   next.app.timezone = validTimezone(answers.timezone) ? answers.timezone : next.app.timezone;
+  next.app.logical_day_start = timeOrCurrent(answers.logical_day_start, next.app.logical_day_start || '06:00');
   next['user.profile'].display_name = answers.display_name;
   next['user.profile'].timezone = next.app.timezone;
   next['user.profile'].height_cm = numberOrCurrent(answers.height_cm, next['user.profile'].height_cm);

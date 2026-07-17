@@ -1,6 +1,7 @@
 {
   "app_name": "persona-fit-bot",
   "timezone": "Asia/Shanghai",
+  "logical_day_start": "06:00",
   "data_dir": "data",
   "database_path": "data/persona-fit-bot.db",
   "log_dir": "logs",

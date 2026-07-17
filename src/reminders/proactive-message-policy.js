@@ -8,9 +8,9 @@ function evaluateProactiveMessage({ date, state, config, eventType, now = new Da
   const configuredLimit = Number(config?.persona?.coaching_policy?.daily_nudge_limit || 4);
   const dailyLimit = Math.min(configuredLimit, Number(rememberedLimit || Infinity));
 
-  if (!reminders.canSendProactiveNudge(date, dailyLimit)) return blocked('daily_nudge_limit', { dailyLimit });
-  if (inQuietHours(formatTime(now), config?.schedule?.quiet_hours)) return blocked('quiet_hours', { eventType });
-  if (!ignoreRecentConversation && recentlyInteracted(formatDateTime(now))) return blocked('recent_conversation', { eventType });
+  if (!reminders.canSendProactiveNudge(date, dailyLimit, config)) return blocked('daily_nudge_limit', { dailyLimit });
+  if (inQuietHours(formatTime(now, config), config?.schedule?.quiet_hours)) return blocked('quiet_hours', { eventType });
+  if (!ignoreRecentConversation && recentlyInteracted(formatDateTime(now, config))) return blocked('recent_conversation', { eventType });
   return { allow: true, reason: 'allowed', dailyLimit };
 }
 

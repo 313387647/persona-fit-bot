@@ -10,6 +10,7 @@ function validateConfig(config) {
   const issues = [];
   if (!config.app?.app_name) issues.push('app.app_name is required');
   if (!config.app?.database_path) issues.push('app.database_path is required');
+  if (config.app?.logical_day_start !== undefined && !isTime(config.app.logical_day_start)) issues.push('app.logical_day_start must be HH:mm');
   if (!config.channels?.default) issues.push('channels.default is required');
   if (!config.channels?.console?.enabled && config.channels?.default === 'console') issues.push('console channel is default but disabled');
   if (config.channels?.default === 'wechat') {

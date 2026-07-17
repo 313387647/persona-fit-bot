@@ -84,12 +84,14 @@ node src/index.js message "练完了，卧推20 10 10 8，RPE 7"
 {
   "app_name": "persona-fit-bot",
   "timezone": "Asia/Shanghai",
+  "logical_day_start": "06:00",
   "database_path": "data/persona-fit-bot.db",
   "log_dir": "logs"
 }
 ```
 
-- `timezone`：scheduler 的时区。
+- `timezone`：用户 IANA 时区；提醒、承诺、近期对话静默和日期解析都以它为准，不依赖 Mac 的系统时区。
+- `logical_day_start`：业务逻辑日的开始时间，默认 `06:00`。例如 `05:59` 的承诺跟进仍计入前一天的主动消息额度，`06:00` 起才计入新一天。
 - `database_path`：相对项目根目录的 SQLite 路径。
 - `data_dir`、`log_dir`、`default_channel`、`active_skill` 目前主要是应用元信息；实际运行的渠道和人格分别以 `channels.json` 与 `persona.json` 为准。
 
@@ -177,6 +179,8 @@ npm run schedule:list
 ```
 
 `quiet_hours` 支持跨午夜时段。静态提醒和承诺跟进共享每日主动消息额度；用户刚主动聊过、处于勿扰时段或额度已满时，系统会静默或延后，而不是连续催促。用户明确表达“每天最多提醒 1 次”等偏好后，该偏好也会参与额度判断。
+
+项目的 GitHub Actions 会在 Node.js 20 的干净环境中执行 `setup`、配置与 Skill 校验以及全量回归测试。日常使用不依赖 GitHub；它只是在代码改动后提供额外的发布检查。
 
 ### 4.5 长期记忆控制
 

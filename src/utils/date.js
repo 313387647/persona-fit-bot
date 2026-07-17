@@ -1,32 +1,33 @@
+const clock = require('./clock');
+
 function pad(n) { return String(n).padStart(2, '0'); }
-function formatDate(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
-function formatTime(d = new Date()) { return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
-function formatDateTime(d = new Date()) { return `${formatDate(d)} ${formatTime(d)}:${pad(d.getSeconds())}`; }
-function logicalDate(d = new Date()) { const x = new Date(d); if (x.getHours() < 6) x.setDate(x.getDate() - 1); return formatDate(x); }
-function weekdayName(dateText) { const d = dateText ? new Date(`${dateText}T12:00:00`) : new Date(); return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]; }
-function addDays(dateText, days) { const date = new Date(`${dateText}T12:00:00`); date.setDate(date.getDate() + days); return formatDate(date); }
+function formatDate(d = new Date(), options = {}) { return clock.formatDate(d, options); }
+function formatTime(d = new Date(), options = {}) { return clock.formatTime(d, options); }
+function formatDateTime(d = new Date(), options = {}) { return clock.formatDateTime(d, options); }
+function logicalDate(d = new Date(), options = {}) { return clock.logicalDate(d, options); }
+function weekdayName(dateText) { const d = dateText ? new Date(`${dateText}T12:00:00Z`) : new Date(); return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getUTCDay()]; }
+function addDays(dateText, days) { return clock.addDays(dateText, days); }
 function localDateTime(dateText, hour, minute = 0) { return `${dateText} ${pad(hour)}:${pad(minute)}:00`; }
-function parseTemporalReference(text = '', { now = new Date(), commitmentType = 'workout' } = {}) {
+function parseTemporalReference(text = '', { now = new Date(), commitmentType = 'workout', config = {} } = {}) {
   const value = String(text);
   const relative = parseRelativeHours(value, now);
-  const explicitDate = parseTargetDate(value, now);
-  let targetDate = relative ? logicalDate(relative) : explicitDate || logicalDate(now);
-  const clock = relative ? [relative.getHours(), relative.getMinutes()] : parseClock(value);
+  const explicitDate = parseTargetDate(value, now, config);
+  let targetDate = relative ? logicalDate(relative, config) : explicitDate || logicalDate(now, config);
+  const relativeParts = clock.zonedParts(relative || now, config);
+  const requestedClock = relative ? [relativeParts.hour, relativeParts.minute] : parseClock(value);
   const defaults = commitmentType === 'weight' ? [7, 30] : commitmentType === 'record' ? [20, 30] : [18, 30];
-  let [hour, minute] = clock || defaults;
-  if (clock && !relative && commitmentType === 'workout' && hour >= 6 && hour < 12 && !/凌晨|早上|上午/.test(value)) hour += 12;
+  let [hour, minute] = requestedClock || defaults;
+  if (requestedClock && !relative && commitmentType === 'workout' && hour >= 6 && hour < 12 && !/凌晨|早上|上午/.test(value)) hour += 12;
   // An unqualified future promise should not be stored with a time that has already passed.
   if (!relative && !explicitDate && !/今天|今晚|今早|今天早上/.test(value)) {
-    const candidate = new Date(now);
-    candidate.setHours(hour, minute, 0, 0);
-    if (candidate <= now) targetDate = addDays(targetDate, 1);
+    if (localDateTime(targetDate, hour, minute) <= formatDateTime(now, config)) targetDate = addDays(targetDate, 1);
   }
   return { target_date: targetDate, due_at: localDateTime(targetDate, hour, minute), hour, minute };
 }
 
-function parseTargetDate(text = '', now = new Date()) {
+function parseTargetDate(text = '', now = new Date(), config = {}) {
   const value = String(text);
-  const base = logicalDate(now);
+  const base = logicalDate(now, config);
   const absolute = value.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
   if (absolute) return upcomingMonthDay(base, Number(absolute[1]), Number(absolute[2]));
   if (/下个月第(?:一|1)周/.test(value)) return firstMondayOfNextMonth(base);
@@ -49,44 +50,45 @@ function parseRelativeHours(text = '', now = new Date()) {
 function upcomingMonthDay(baseDate, month, day) {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const base = dateAtNoon(baseDate);
-  let year = base.getFullYear();
+  let year = base.getUTCFullYear();
   let candidate = validDate(year, month, day);
   if (!candidate) return null;
   if (candidate < base) candidate = validDate(year + 1, month, day);
-  return candidate ? formatDate(candidate) : null;
+  return candidate ? calendarDate(candidate) : null;
 }
 
 function firstMondayOfNextMonth(baseDate) {
   const base = dateAtNoon(baseDate);
-  const first = new Date(base.getFullYear(), base.getMonth() + 1, 1, 12);
-  const offset = (8 - first.getDay()) % 7;
-  first.setDate(first.getDate() + offset);
-  return formatDate(first);
+  const first = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 1, 12));
+  const offset = (8 - first.getUTCDay()) % 7;
+  first.setUTCDate(first.getUTCDate() + offset);
+  return calendarDate(first);
 }
 
 function weekdayInNextWeek(baseDate, index) {
   const monday = mondayOfWeek(baseDate);
-  monday.setDate(monday.getDate() + 7 + index);
-  return formatDate(monday);
+  monday.setUTCDate(monday.getUTCDate() + 7 + index);
+  return calendarDate(monday);
 }
 
 function upcomingWeekend(baseDate) {
   const base = dateAtNoon(baseDate);
   const monday = mondayOfWeek(baseDate);
   const saturday = new Date(monday);
-  saturday.setDate(saturday.getDate() + 5);
-  if (saturday < base) saturday.setDate(saturday.getDate() + 7);
-  return formatDate(saturday);
+  saturday.setUTCDate(saturday.getUTCDate() + 5);
+  if (saturday < base) saturday.setUTCDate(saturday.getUTCDate() + 7);
+  return calendarDate(saturday);
 }
 
 function mondayOfWeek(dateText) {
   const date = dateAtNoon(dateText);
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date;
 }
 
-function dateAtNoon(dateText) { return new Date(`${dateText}T12:00:00`); }
-function validDate(year, month, day) { const date = new Date(year, month - 1, day, 12); return date.getMonth() === month - 1 && date.getDate() === day ? date : null; }
+function dateAtNoon(dateText) { return new Date(`${dateText}T12:00:00Z`); }
+function validDate(year, month, day) { const date = new Date(Date.UTC(year, month - 1, day, 12)); return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null; }
+function calendarDate(date) { return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`; }
 function weekdayIndex(value) { return { 一: 0, 二: 1, 三: 2, 四: 3, 五: 4, 六: 5, 日: 6, 天: 6 }[value]; }
 function parseClock(text = '') {
   const numeric = String(text).match(/(?:凌晨|早上|上午|中午|下午|晚上|今晚)?\s*(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*点\s*(半|(?:\d{1,2})分?)?/);
@@ -109,4 +111,4 @@ function chineseNumber(value) {
   }
   return map[text] ?? null;
 }
-module.exports = { formatDate, formatTime, formatDateTime, logicalDate, weekdayName, addDays, localDateTime, parseTemporalReference, parseTargetDate, parseRelativeHours, parseClock };
+module.exports = { formatDate, formatTime, formatDateTime, logicalDate, weekdayName, addDays, localDateTime, parseTemporalReference, parseTargetDate, parseRelativeHours, parseClock, createClock: clock.createClock, clockOptions: clock.clockOptions, logicalDateFromDateTime: clock.logicalDateFromDateTime };

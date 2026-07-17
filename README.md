@@ -63,6 +63,7 @@ Without WeChat configuration, replies go to console.
 - SQLite is the source of truth.
 - Channels are adapters.
 - Scheduler is Node-resident by default.
+- The configured IANA timezone and `logical_day_start` govern reminders, commitments, daily budgets, and date-based records.
 - LLM and food vision are optional.
 - Console fallback always works.
 - Skills affect tone and scene rendering, not persistence or scheduling.
@@ -74,6 +75,8 @@ See [optional LLM setup](docs/llm.md) for OpenAI-compatible reply polishing and 
 ## Test Isolation
 
 Every `npm run test:*` command uses an isolated SQLite file under `tmp/` and forces the Console channel, so validation does not pollute the user's database or send real WeChat messages.
+
+GitHub Actions repeats setup, configuration validation, Skill validation, migration safety, and `npm run test:all` on Node.js 20 for every push to `main` and pull request.
 
 ## Project Layout
 

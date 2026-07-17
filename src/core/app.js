@@ -1,4 +1,4 @@
-const { logicalDate } = require('../utils/date');
+const { logicalDate, formatDateTime } = require('../utils/date');
 const { loadConfig, setupConfig, configStatus } = require('../utils/config');
 const { validateConfig } = require('../utils/validators');
 const { initDb, dbPath, withDb, tableCounts, backupDb, resetDb } = require('../db/db');
@@ -153,9 +153,9 @@ async function handleIncoming(input) {
     }
     const reply = imageFailureReply(analysis.status);
     withDb(db => db.prepare(`
-      INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent)
-      VALUES (?, ?, ?, ?, ?)
-    `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: analysis.status || 'vision_not_configured' })));
+      INSERT INTO chat_events(direction, event_type, text, image_path, parsed_intent, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run('in', 'image', payload.text || '', payload.image_path, JSON.stringify({ type: 'meal_photo', status: analysis.status || 'vision_not_configured' }), formatDateTime(new Date(), config)));
     await channel.send(reply, config);
     return { reply, actions: [{ type: 'image_received', status: analysis.status || 'vision_not_configured' }], payload };
   }
@@ -166,27 +166,27 @@ async function handleIncoming(input) {
 async function handleDueFollowups() {
   const config = loadConfig();
   const max = Number(config.persona?.coaching_policy?.follow_up_limit_per_day || 2);
-  commitments.expireExhaustedFollowups({ max });
-  const due = commitments.dueFollowups({ max });
+  commitments.expireExhaustedFollowups({ max, config });
+  const due = commitments.dueFollowups({ max, config });
   const results = [];
   for (const commitment of due) {
     if (commitmentSatisfied(commitment)) {
-      commitments.completeCommitments(commitment.target_date, commitment.commitment_type);
+      commitments.completeCommitments(commitment.target_date, commitment.commitment_type, config);
       results.push({ commitmentId: commitment.id, status: 'completed' });
       continue;
     }
-    const date = logicalDate();
+    const date = logicalDate(new Date(), config);
     const state = buildCoachingState({ date, config });
     state.safety = evaluateSafety(state);
     const proactive = evaluateProactiveMessage({ date, state, config, eventType: 'commitment_followup' });
     if (!proactive.allow) {
-      commitments.deferFollowup(commitment.id, proactive.reason);
+      commitments.deferFollowup(commitment.id, proactive.reason, { config });
       results.push({ commitmentId: commitment.id, status: 'deferred', reason: proactive.reason });
       continue;
     }
     const message = followupMessage(commitment, state);
-    commitments.markFollowup(commitment.id, 'sent', { message });
-    withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent) VALUES ('out', 'commitment_followup', ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id })));
+    commitments.markFollowup(commitment.id, 'sent', { message }, { config });
+    withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent, created_at) VALUES ('out', 'commitment_followup', ?, ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id }), formatDateTime(new Date(), config)));
     await channel.send(message, config);
     results.push({ commitmentId: commitment.id, status: 'sent', message });
   }
@@ -214,27 +214,27 @@ async function handleMessage(text, { channelContext = null } = {}) {
 
 async function handleReminder(eventType, force = false) {
   const config = loadConfig();
-  const date = logicalDate();
+  const date = logicalDate(new Date(), config);
   const state = buildCoachingState({ date, config });
   state.safety = evaluateSafety(state);
   const planned = planReminder({ eventType, state, date, config });
   if (!planned.send && !force) return `提醒已跳过：${planned.reason}`;
   if (planned.reason === 'commitment' && !force) {
     const message = '你之前说今天会训练。现在还方便去吗？\n不方便就直接说改期或今天不练，我会按你的选择调整，不追着催。';
-    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false });
+    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false, config });
     await channel.send(result.message, config);
     return result.message;
   }
   if (planned.scene === 'recovery_reminder') {
     const message = renderDecision({ decision: planned.decision, state });
-    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false });
+    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false, config });
     await channel.send(result.message, config);
     return result.message;
   }
   const context = state.context;
   const prepared = reminders.prepareReminder({ eventType, date, config, context, force });
   const message = render(prepared.scene, prepared.facts, config);
-  const result = reminders.finalizeReminder({ eventType, date, message, skipped: prepared.skipped });
+  const result = reminders.finalizeReminder({ eventType, date, message, skipped: prepared.skipped, config });
   await channel.send(result.message, config);
   return result.message;
 }

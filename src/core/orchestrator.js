@@ -21,7 +21,7 @@ const channel = require('../channels');
 async function handleText({ text, channelContext = null, fetchImpl } = {}) {
   const config = loadConfig();
   const parsed = await parseMessage({ text, config });
-  return handleUnderstanding({ text, channelContext, config, understanding: continuePendingMeal(text, parsed), fetchImpl });
+  return handleUnderstanding({ text, channelContext, config, understanding: continuePendingMeal(text, parsed, config), fetchImpl });
 }
 
 async function handleImage({ text = '', imagePath, analysis, channelContext = null, fetchImpl } = {}) {
@@ -37,14 +37,14 @@ async function handleImage({ text = '', imagePath, analysis, channelContext = nu
 }
 
 async function handleUnderstanding({ text, imagePath = null, channelContext = null, config, understanding, eventType = 'message', fetchImpl } = {}) {
-  const date = logicalDate(); const correlationId = crypto.randomUUID();
-  const memoryObservations = observeCoachingMemory(text, date);
+  const date = logicalDate(new Date(), config); const correlationId = crypto.randomUUID();
+  const memoryObservations = observeCoachingMemory(text, date, config);
   if (memoryObservations.length) {
     understanding.memory_observations = memoryObservations;
-    events.recordEvent({ correlationId, direction: 'system', eventType: 'coaching_memory_updated', payload: memoryObservations, status: 'done' });
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'coaching_memory_updated', payload: memoryObservations, status: 'done', config });
   }
-  events.recordChat({ direction: 'in', eventType, text, imagePath, parsedIntent: understanding });
-  events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding });
+  events.recordChat({ direction: 'in', eventType, text, imagePath, parsedIntent: understanding, config });
+  events.recordEvent({ correlationId, direction: 'in', eventType: 'message_understood', payload: understanding, config });
   let state = withSignals(buildCoachingState({ date, config }), understanding.state_signals); const stateBeforeAction = state;
   let action = { executed: false };
   let strategyOutcome = null;
@@ -54,12 +54,12 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   if (observation || canWrite(understanding) || shouldStageConfirmation) {
     action = execute({ understanding: executableUnderstanding, date, workoutType: state.context.workoutType, config });
     if (action.type === 'log_workout') {
-      strategyOutcome = recordCompletedStrategy(date);
-      completeCommitments(date, 'workout');
+      strategyOutcome = recordCompletedStrategy(date, config);
+      completeCommitments(date, 'workout', config);
     }
-    if (understanding.intent === 'weight_log') completeCommitments(date, 'weight');
-    events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped' });
-    if (strategyOutcome) events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_outcome_recorded', payload: strategyOutcome, status: 'done' });
+    if (understanding.intent === 'weight_log') completeCommitments(date, 'weight', config);
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'action_executed', payload: action, status: action.executed ? 'done' : 'skipped', config });
+    if (strategyOutcome) events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_outcome_recorded', payload: strategyOutcome, status: 'done', config });
     state = withSignals(buildCoachingState({ date, config }), understanding.state_signals);
     state.interruption_days_before_action = stateBeforeAction.interruption_days;
     state.had_active_workout_commitment = stateBeforeAction.active_commitment?.commitment_type === 'workout';
@@ -67,19 +67,19 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
   let decision = needsClarification(understanding) ? clarificationDecision(understanding) : decide({ understanding, state, config });
   const checked = validateDecision(decision, state.safety); decision = checked.decision;
   if (decision.move === 'offer_short_workout' && decision.options?.[0]?.exercises?.length) {
-    stageShortWorkout(date);
-    events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_staged', payload: { strategy: 'short_workout', date }, status: 'done' });
+    stageShortWorkout(date, config);
+    events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_staged', payload: { strategy: 'short_workout', date }, status: 'done', config });
   }
-  events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety } });
+  events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety }, config });
   const draft = renderDecision({ decision, state, action, understanding });
   const renderer = await polishReply({ scene: renderingScene(understanding, decision), draft, userText: text, state, decision, persona: activeSkill(config).profile, config, fetchImpl });
   const reply = renderer.text;
   const rendererMeta = { mode: renderer.used ? 'llm' : 'deterministic', reason: renderer.reason || null, provider: renderer.provider || null, model: renderer.model || null };
-  events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move, renderer: rendererMeta } });
-  events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision, renderer: rendererMeta } });
-  remember('latest_interaction', 'interaction', { intent: understanding.intent, decision: decision.move }, date);
-  if (needsClarification(understanding) && understanding.intent === 'meal_log') remember('pending_meal_text', 'pending_meal', { date }, date, `${date} 23:59:59`);
-  if (needsClarification(understanding) && understanding.intent === 'meal_photo') remember('pending_meal_image', 'pending_meal', { date, operation: understanding.write_operation }, date, `${date} 23:59:59`);
+  events.recordChat({ direction: 'out', eventType: 'reply', text: reply, parsedIntent: { decision: decision.move, renderer: rendererMeta }, config });
+  events.recordEvent({ correlationId, direction: 'out', eventType: 'reply_sent', payload: { reply, decision, renderer: rendererMeta }, config });
+  remember('latest_interaction', 'interaction', { intent: understanding.intent, decision: decision.move }, date, null, config);
+  if (needsClarification(understanding) && understanding.intent === 'meal_log') remember('pending_meal_text', 'pending_meal', { date }, date, `${date} 23:59:59`, config);
+  if (needsClarification(understanding) && understanding.intent === 'meal_photo') remember('pending_meal_image', 'pending_meal', { date, operation: understanding.write_operation }, date, `${date} 23:59:59`, config);
   if (action.type === 'log_meal_text' || action.type === 'log_meal_image') { forget('pending_meal_text'); forget('pending_meal_image'); }
   await channel.send(reply, channelContext ? { ...config, channels: { ...config.channels, wechat: { ...config.channels.wechat, runtime_context: channelContext } } } : config);
   return { reply, understanding, state, decision, action, renderer: rendererMeta, correlationId };
@@ -116,8 +116,8 @@ function renderingScene(understanding, decision) {
   return understanding.intent || 'chat';
 }
 
-function continuePendingMeal(text, parsed) {
-  const pending = relevantByCategory('pending_meal', 1)[0];
+function continuePendingMeal(text, parsed, config = {}) {
+  const pending = relevantByCategory('pending_meal', 1, config)[0];
   if (!pending) return parsed;
   if (pending.content.operation && /^(?:确认|对|是|没错|可以)[。！!]?$/.test(String(text).trim())) return makeUnderstanding({ intent: 'meal_photo', operation: 'create', confidence: 0.95, entities: { text, meal_type: pending.content.operation.meal_type }, write_operation: pending.content.operation, source: 'pending_confirmation' });
   if (pending.content.date && parsed.intent === 'chat' && String(text).trim().length >= 2) return makeUnderstanding({ intent: 'meal_log', operation: 'create', confidence: 0.9, entities: { text, meal_type: 'lunch' }, write_operation: { type: 'log_meal_text', text }, source: 'pending_confirmation' });

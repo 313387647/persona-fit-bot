@@ -41,7 +41,7 @@ function startScheduler() {
   for (const reminder of config.schedule.reminders || []) {
     if (reminder.enabled === false) continue;
     const job = cron.schedule(reminderCron(reminder), async () => {
-      const date = logicalDate();
+      const date = logicalDate(new Date(), config);
       if (!shouldRunReminder(reminder, config, date)) {
         logger.reminder('skipped reminder by schedule condition', { event_type: reminder.event_type, date });
         return;

@@ -1,4 +1,5 @@
 const { withDb } = require('../db/db');
+const { formatDateTime, logicalDateFromDateTime } = require('../utils/date');
 const { workoutCard } = require('./workout-service');
 const { dailySummary, weeklySummary, weekStartFor } = require('./summary-service');
 
@@ -8,29 +9,29 @@ function alreadySent(eventType, date) {
   `).get(eventType, date, 'sent')));
 }
 
-function mark(eventType, date, message, status = 'sent') {
+function mark(eventType, date, message, status = 'sent', config = {}) {
+  const now = formatDateTime(new Date(), config);
   return withDb(db => db.prepare(`
     INSERT INTO reminder_logs(event_type, logical_date, sent_at, status, message)
-    VALUES (?, ?, datetime('now','localtime'), ?, ?)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(event_type, logical_date) DO UPDATE SET
       sent_at = excluded.sent_at,
       status = excluded.status,
       message = excluded.message
-  `).run(eventType, date, status, message));
+  `).run(eventType, date, now, status, message));
 }
 
-function proactiveNudgeCount(date) {
+function proactiveNudgeCount(date, config = {}) {
   return withDb(db => {
     const reminders = db.prepare("SELECT COUNT(*) AS count FROM reminder_logs WHERE logical_date = ? AND status = 'sent'").get(date).count;
-    // followup_events stores local timestamps; shift them by the same 06:00
-    // rollover used by logicalDate() before assigning a daily nudge budget.
-    const followups = db.prepare("SELECT COUNT(*) AS count FROM followup_events WHERE date(created_at, '-6 hours') = ? AND event_type = 'commitment_followup' AND status = 'sent'").get(date).count;
+    const followups = db.prepare("SELECT created_at FROM followup_events WHERE event_type = 'commitment_followup' AND status = 'sent'").all()
+      .filter(row => logicalDateFromDateTime(row.created_at, config) === date).length;
     return reminders + followups;
   });
 }
 
-function canSendProactiveNudge(date, limit) {
-  return proactiveNudgeCount(date) < Number(limit);
+function canSendProactiveNudge(date, limit, config = {}) {
+  return proactiveNudgeCount(date, config) < Number(limit);
 }
 
 function prepareReminder({ eventType, date, config, context, force = false }) {
@@ -44,8 +45,8 @@ function prepareReminder({ eventType, date, config, context, force = false }) {
   return { skipped: false, scene: eventType, facts: { context } };
 }
 
-function finalizeReminder({ eventType, date, message, skipped }) {
-  if (!skipped) mark(eventType, date, message);
+function finalizeReminder({ eventType, date, message, skipped, config = {} }) {
+  if (!skipped) mark(eventType, date, message, 'sent', config);
   return { skipped, message };
 }
 

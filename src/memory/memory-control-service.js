@@ -1,14 +1,16 @@
 const { withDb } = require('../db/db');
 const { remember, forget } = require('./conversation-memory-service');
+const { formatDateTime } = require('../utils/date');
 
 const VISIBLE_CATEGORIES = ['preferred_strategy', 'follow_up_preference', 'tone_preference', 'recurring_barrier', 'strategy_evidence'];
 
-function listMemories() {
+function listMemories(config = {}) {
   const placeholders = VISIBLE_CATEGORIES.map(() => '?').join(', ');
+  const now = formatDateTime(new Date(), config);
   return withDb(db => db.prepare(`SELECT memory_key, category, content_json, relevance_date
     FROM conversation_memory
-    WHERE category IN (${placeholders}) AND (expires_at IS NULL OR expires_at > datetime('now','localtime'))
-    ORDER BY updated_at DESC`).all(...VISIBLE_CATEGORIES).map(row => ({
+    WHERE category IN (${placeholders}) AND (expires_at IS NULL OR expires_at > ?)
+    ORDER BY updated_at DESC`).all(...VISIBLE_CATEGORIES, now).map(row => ({
       key: row.memory_key,
       category: row.category,
       relevance_date: row.relevance_date,
@@ -16,20 +18,20 @@ function listMemories() {
     })));
 }
 
-function forgetMatching(text) {
+function forgetMatching(text, config = {}) {
   const keys = matchingKeys(String(text || ''));
   if (!keys.length) return { deleted: 0, reason: 'no_supported_target' };
-  const existing = listMemories().filter(item => keys.includes(item.key));
+  const existing = listMemories(config).filter(item => keys.includes(item.key));
   for (const key of keys) forget(key);
   return { deleted: existing.length, items: existing };
 }
 
-function setPaused(paused, date) {
-  remember('control.memory_capture', 'memory_control', { paused: Boolean(paused) }, date);
+function setPaused(paused, date, config = {}) {
+  remember('control.memory_capture', 'memory_control', { paused: Boolean(paused) }, date, null, config);
   return { paused: Boolean(paused) };
 }
 
-function isPaused() {
+function isPaused(config = {}) {
   return withDb(db => {
     const row = db.prepare("SELECT content_json FROM conversation_memory WHERE memory_key = 'control.memory_capture'").get();
     return Boolean(row && safeJson(row.content_json).paused);

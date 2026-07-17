@@ -23,8 +23,8 @@ const { buildBasicConfig, validTimezone } = require('../src/core/config-wizard')
   const restDate = nextRestDate(config, today);
   const noPlanCard = workoutCard(config, restDate);
   assert(noPlanCard.includes('没有已确认训练') && !noPlanCard.includes('Dumbbell bench press'), 'A no-plan date must never fall back to the first configured workout.');
-  const configured = buildBasicConfig(config, { display_name: 'Test User', timezone: 'Asia/Tokyo', height_cm: 180, current_weight_kg: 90, target_weight_kg: 80, calories: 2200, protein_g: 160, feeding_start: '11:30', feeding_end: '19:30', training_start: '18:00', morning_checkin: '07:00', training_card: '18:10', evening_summary: '21:30', daily_nudge_limit: 2, active_skill: 'gentle-sister' });
-  assert(configured.app.timezone === 'Asia/Tokyo' && configured['fitness.goal'].target_weight_kg === 80 && configured.schedule.reminders.find(item => item.event_type === 'training_card').time === '18:10' && configured.persona.active_skill === 'gentle-sister', 'The configuration wizard must update basic settings without direct JSON editing.');
+  const configured = buildBasicConfig(config, { display_name: 'Test User', timezone: 'Asia/Tokyo', logical_day_start: '05:00', height_cm: 180, current_weight_kg: 90, target_weight_kg: 80, calories: 2200, protein_g: 160, feeding_start: '11:30', feeding_end: '19:30', training_start: '18:00', morning_checkin: '07:00', training_card: '18:10', evening_summary: '21:30', daily_nudge_limit: 2, active_skill: 'gentle-sister' });
+  assert(configured.app.timezone === 'Asia/Tokyo' && configured.app.logical_day_start === '05:00' && configured['fitness.goal'].target_weight_kg === 80 && configured.schedule.reminders.find(item => item.event_type === 'training_card').time === '18:10' && configured.persona.active_skill === 'gentle-sister', 'The configuration wizard must update basic settings without direct JSON editing.');
   assert(validTimezone('Asia/Shanghai') && !validTimezone('Mars/Olympus'), 'The configuration wizard must reject invalid IANA timezones.');
 
   let result = await handleText({ text: '加班时我更愿意做短版，别直接让我改期。' });
