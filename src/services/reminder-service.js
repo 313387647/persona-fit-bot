@@ -12,13 +12,16 @@ function alreadySent(eventType, date) {
 function mark(eventType, date, message, status = 'sent', config = {}) {
   const now = formatDateTime(new Date(), config);
   return withDb(db => db.prepare(`
-    INSERT INTO reminder_logs(event_type, logical_date, sent_at, status, message)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO reminder_logs(event_type, logical_date, scheduled_at, sent_at, status, message, delivery_attempts, last_attempt_at, last_error)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(event_type, logical_date) DO UPDATE SET
-      sent_at = excluded.sent_at,
+      sent_at = CASE WHEN excluded.status = 'sent' THEN excluded.sent_at ELSE reminder_logs.sent_at END,
       status = excluded.status,
-      message = excluded.message
-  `).run(eventType, date, now, status, message));
+      message = excluded.message,
+      delivery_attempts = reminder_logs.delivery_attempts + 1,
+      last_attempt_at = excluded.last_attempt_at,
+      last_error = excluded.last_error
+  `).run(eventType, date, now, status === 'sent' ? now : null, status, message, 1, now, status === 'failed' ? 'delivery failed' : null));
 }
 
 function proactiveNudgeCount(date, config = {}) {
@@ -50,4 +53,29 @@ function finalizeReminder({ eventType, date, message, skipped, config = {} }) {
   return { skipped, message };
 }
 
-module.exports = { prepareReminder, finalizeReminder, alreadySent, mark, proactiveNudgeCount, canSendProactiveNudge };
+function recordDelivery(eventType, date, message, delivery = {}, config = {}) {
+  const status = delivery.ok ? 'sent' : 'failed';
+  const now = formatDateTime(new Date(), config);
+  const error = delivery.reason || delivery.fallback_reason || 'unknown delivery failure';
+  return withDb(db => db.prepare(`
+    INSERT INTO reminder_logs(event_type, logical_date, scheduled_at, sent_at, status, message, delivery_attempts, last_attempt_at, last_error)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+    ON CONFLICT(event_type, logical_date) DO UPDATE SET
+      sent_at = CASE WHEN excluded.status = 'sent' THEN excluded.sent_at ELSE reminder_logs.sent_at END,
+      status = excluded.status,
+      message = excluded.message,
+      delivery_attempts = reminder_logs.delivery_attempts + 1,
+      last_attempt_at = excluded.last_attempt_at,
+      last_error = excluded.last_error
+  `).run(eventType, date, now, delivery.ok ? now : null, status, message, now, delivery.ok ? null : error));
+}
+
+function failedReminders(date, { maxAttempts = 3 } = {}) {
+  return withDb(db => db.prepare(`
+    SELECT * FROM reminder_logs
+    WHERE logical_date = ? AND status = 'failed' AND COALESCE(delivery_attempts, 0) < ?
+    ORDER BY last_attempt_at ASC, id ASC
+  `).all(date, Number(maxAttempts)));
+}
+
+module.exports = { prepareReminder, finalizeReminder, alreadySent, mark, recordDelivery, failedReminders, proactiveNudgeCount, canSendProactiveNudge };

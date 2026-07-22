@@ -43,8 +43,9 @@ async function send(message, config = {}) {
   try {
     const credentials = readCredentials(normalized.credentialsPath);
     const context = config.runtime_context || {};
-    const userId = context.user_id || credentials.userId;
-    const contextToken = context.context_token || contexts.get(userId) || readContexts(normalized.stateDir)[userId];
+    const savedContexts = readContexts(normalized.stateDir);
+    const userId = resolveRecipient({ context, config, credentials, savedContexts });
+    const contextToken = context.context_token || contexts.get(userId) || savedContexts[userId];
     if (!userId) return notConfigured('wechat iLink recipient is not available');
     if (!contextToken) return notConfigured('wechat iLink needs a prior inbound message before it can reply');
     await sendMessage(credentials, userId, message, contextToken, normalized.timeoutMs);
@@ -54,6 +55,17 @@ async function send(message, config = {}) {
     logger.error('wechat iLink send failed', { error: shortError(error) });
     return { ok: false, fallback: true, channel: 'wechat', adapter: 'ilink', reason: shortError(error) };
   }
+}
+
+function resolveRecipient({ context = {}, config = {}, credentials = {}, savedContexts = {} } = {}) {
+  const configured = config.recipient_id || config.user_id;
+  if (context.user_id) return context.user_id;
+  if (configured) return configured;
+  if (credentials.userId) return credentials.userId;
+  const recipients = Object.keys(savedContexts);
+  // A single-user local bot may safely use the only paired conversation for
+  // scheduled messages. Ambiguous pairings must be configured explicitly.
+  return recipients.length === 1 ? recipients[0] : null;
 }
 
 function start(config = {}, onIncoming) {
@@ -222,4 +234,4 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-module.exports = { normalizeConfig, status, send, start, extractText, hasImage, extractImagePath, readCredentials };
+module.exports = { normalizeConfig, status, send, start, extractText, hasImage, extractImagePath, readCredentials, resolveRecipient };

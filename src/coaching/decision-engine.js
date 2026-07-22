@@ -26,6 +26,9 @@ function decide({ understanding, state, config }) {
   if (understanding.intent === 'daily_checkin' && Number.isFinite(checkin.energy) && checkin.energy <= 3) return { ...base, move: 'recommend_recovery', reason: '精力偏低，今天优先恢复或短版。', options: ['20 分钟短版', '步行和拉伸'], follow_up: { type: 'checkin', after_hours: 12 } };
   if (understanding.intent === 'commitment') return { ...base, move: 'celebrate_consistency', reason: '已记录明确承诺，按结果跟进。', options: [], follow_up: { type: 'commitment', after_hours: 3 } };
   if (understanding.intent === 'workout_log' && state.adherence.days_7 >= 5) return { ...base, move: 'celebrate_consistency', reason: '最近一周的执行连续性很好。', options: [], follow_up: null };
+  // A return after silence starts with relationship, not an unsolicited task.
+  // The next explicit fitness message can still enter review_and_restart below.
+  if (understanding.intent === 'chat' || understanding.intent === 'casual_greeting') return { ...base, move: 'ask_for_missing_context', reason: '先接住用户当前想说的事，再决定是否需要恢复计划。', options: [], follow_up: null };
   if (interruption >= 3) return { ...base, move: 'review_and_restart', reason: '中断后先恢复最小节奏，不补作业。', options: ['今天只记录一项或走 20 分钟'], follow_up: { type: 'checkin', after_hours: 24 } };
   if (understanding.intent === 'meal_log' && state.nutrition.calorie_target != null && state.nutrition.calories > state.nutrition.calorie_target) return { ...base, move: 'suggest_next_meal', reason: '今天热量已超过目标，下一餐以稳定为主，不做极端补偿。', options: ['高蛋白、蔬菜和正常饮水'], must_avoid: ['跳过正餐', '极端节食'], follow_up: null };
   if (understanding.write_operation) return { ...base, move: 'request_record', reason: '记录已处理，下一步只需继续当前计划。', options: [], follow_up: null };

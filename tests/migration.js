@@ -25,12 +25,14 @@ withDb(db => {
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('daily_checkins', 'plan_adjustments', 'commitments', 'coach_decisions', 'action_events', 'followup_events')").all();
   const commitmentColumns = db.prepare('PRAGMA table_info(commitments)').all().map(column => column.name);
   const adjustmentColumns = db.prepare('PRAGMA table_info(plan_adjustments)').all().map(column => column.name);
-  assert(version === '3', 'Migration should advance schema version to 3.');
+  const reminderColumns = db.prepare('PRAGMA table_info(reminder_logs)').all().map(column => column.name);
+  assert(version === '4', 'Migration should advance schema version to 4.');
   assert(weight.weight_kg === 88.8 && weight.note === 'legacy', 'Migration must preserve legacy weight data.');
   assert(chat.text === 'legacy message', 'Migration must preserve legacy chat data.');
   assert(tables.length === 6, 'Coaching core tables should exist after migration.');
   assert(commitmentColumns.includes('due_at') && commitmentColumns.includes('expires_at'), 'Commitment timing and expiry fields should be added safely.');
   assert(adjustmentColumns.includes('from_date') && adjustmentColumns.includes('to_date'), 'Reschedule source and target dates should be added safely.');
+  assert(reminderColumns.includes('delivery_attempts') && reminderColumns.includes('last_error'), 'Reminder delivery history fields should be added safely.');
 });
 
 console.log('Migration safety test passed.');

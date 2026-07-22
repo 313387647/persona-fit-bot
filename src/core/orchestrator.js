@@ -71,7 +71,7 @@ async function handleUnderstanding({ text, imagePath = null, channelContext = nu
     events.recordEvent({ correlationId, direction: 'system', eventType: 'strategy_staged', payload: { strategy: 'short_workout', date }, status: 'done', config });
   }
   events.recordDecision({ correlationId, date, state, decision, safety: { issues: checked.issues, ...state.safety }, config });
-  const draft = renderDecision({ decision, state, action, understanding });
+  const draft = renderDecision({ decision, state, action, understanding, config, styleSeed: correlationId });
   const renderer = await polishReply({ scene: renderingScene(understanding, decision), draft, userText: text, state, decision, persona: activeSkill(config).profile, config, fetchImpl });
   const reply = renderer.text;
   const rendererMeta = { mode: renderer.used ? 'llm' : 'deterministic', reason: renderer.reason || null, provider: renderer.provider || null, model: renderer.model || null };

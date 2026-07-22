@@ -18,7 +18,9 @@ async function send(message, config) {
     const result = await selected.adapter.send(message, selected.config);
     if (result.ok) return result;
     const fallback = consoleChannel.send(message, config.channels?.console || {});
-    return { ...fallback, fallback_from: 'wechat', fallback_reason: result.reason };
+    // Console output is useful for diagnosis, but it must never be mistaken for
+    // a delivered WeChat message by reminders or follow-up logic.
+    return { ok: false, channel: 'wechat', adapter: result.adapter, console_fallback: fallback.ok, fallback_from: 'wechat', fallback_reason: result.reason };
   }
   return consoleChannel.send(message, config.channels?.console || {});
 }

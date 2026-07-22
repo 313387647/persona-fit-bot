@@ -62,5 +62,5 @@ db.close();
 
 if (meal.source !== fixture.expected.meal_source || meal.confidence !== 'mock') throw new Error(`Unexpected meal provenance: ${JSON.stringify(meal)}`);
 if (meal.estimated_calories !== fixture.expected.calories || meal.estimated_protein_g !== fixture.expected.protein_g || mealItems !== fixture.expected.meal_items) throw new Error(`Unexpected mock nutrition: ${JSON.stringify({ meal, mealItems })}`);
-if (counts.weights !== 1 || counts.meals !== 1 || counts.workouts !== 1 || counts.reminders !== 4 || counts.chats !== 6 || counts.imageDecisions !== 3) throw new Error(`Unexpected virtual user counts: ${JSON.stringify(counts)}`);
+if (counts.weights !== 1 || counts.meals !== 1 || counts.workouts !== 1 || counts.reminders !== 4 || counts.chats !== 10 || counts.imageDecisions !== 3) throw new Error(`Unexpected virtual user counts: ${JSON.stringify(counts)}`);
 console.log(`Virtual user phase 2 test passed: ${fixture.display_name}`);

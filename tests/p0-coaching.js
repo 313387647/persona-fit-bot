@@ -42,11 +42,20 @@ function prepareRescheduleFixture(today, config) {
   }
   const target = workouts.todayWorkout(config, tomorrow);
   if (target.type) {
+    const movedTo = nextUnplannedDate(tomorrow, config);
     withDb(db => db.prepare(`INSERT INTO plan_adjustments(
       logical_date, from_date, to_date, workout_type, adjustment_type,
       reason, original_plan_json, new_plan_json, confirmation_status, confirmed_at
     ) VALUES (?, ?, ?, ?, 'reschedule', 'test fixture', '{}', '{}', 'confirmed', datetime('now','localtime'))`).run(
-      tomorrow, tomorrow, addDays(tomorrow, 2), target.type
+      tomorrow, tomorrow, movedTo, target.type
     ));
   }
+}
+
+function nextUnplannedDate(start, config) {
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const candidate = addDays(start, offset);
+    if (!workouts.todayWorkout(config, candidate).type) return candidate;
+  }
+  throw new Error('Test fixture could not find an unplanned reschedule destination.');
 }

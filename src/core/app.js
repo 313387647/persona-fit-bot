@@ -25,6 +25,7 @@ const { renderDecision } = require('../persona/persona-renderer');
 const commitments = require('../memory/commitment-service');
 const { evaluateProactiveMessage } = require('../reminders/proactive-message-policy');
 const { configureInteractive } = require('./config-wizard');
+const logger = require('../utils/logger');
 
 async function setup() {
   const created = setupConfig();
@@ -62,7 +63,7 @@ function doctor({ json = false } = {}) {
 
   if (config) {
     const channelInfo = channel.status(config);
-    checks.push({ name: 'channel', ok: channelInfo.selected_status.ok || channelInfo.console_available, detail: `${channelInfo.selected}${channelInfo.selected_status.ok ? '' : ' -> console fallback'}` });
+    checks.push({ name: 'channel', ok: channelInfo.selected_status.ok, detail: channelInfo.selected_status.ok ? channelInfo.selected : `${channelInfo.selected}: ${channelInfo.selected_status.reason || 'unavailable'}; console fallback is diagnostic only` });
     checks.push({ name: 'active_skill', ok: true, detail: config.persona.active_skill });
     checks.push({ name: 'skills', ok: true, detail: `${skills.listSkills().length} installed` });
     const llmInfo = llm.status(config);
@@ -185,10 +186,16 @@ async function handleDueFollowups() {
       continue;
     }
     const message = followupMessage(commitment, state);
-    commitments.markFollowup(commitment.id, 'sent', { message }, { config });
-    withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent, created_at) VALUES ('out', 'commitment_followup', ?, ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id }), formatDateTime(new Date(), config)));
-    await channel.send(message, config);
-    results.push({ commitmentId: commitment.id, status: 'sent', message });
+    const delivery = await channel.send(message, config);
+    if (delivery.ok) {
+      commitments.markFollowup(commitment.id, 'sent', { message, delivery }, { config });
+      withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent, created_at) VALUES ('out', 'commitment_followup', ?, ?, ?)").run(message, JSON.stringify({ commitment_id: commitment.id, delivery: 'sent' }), formatDateTime(new Date(), config)));
+      results.push({ commitmentId: commitment.id, status: 'sent', message });
+    } else {
+      commitments.deferFollowup(commitment.id, 'delivery_failed', { config });
+      logger.error('commitment follow-up delivery failed', { commitment_id: commitment.id, reason: delivery.reason || delivery.fallback_reason });
+      results.push({ commitmentId: commitment.id, status: 'deferred', reason: 'delivery_failed' });
+    }
   }
   return results;
 }
@@ -219,24 +226,55 @@ async function handleReminder(eventType, force = false) {
   state.safety = evaluateSafety(state);
   const planned = planReminder({ eventType, state, date, config });
   if (!planned.send && !force) return `提醒已跳过：${planned.reason}`;
+  if (planned.reason === 'duplicate' && !force) {
+    const duplicate = reminders.prepareReminder({ eventType, date, config, context: state.context, force: false });
+    const message = render(duplicate.scene, duplicate.facts, config);
+    // The CLI still shows the duplicate reason during a manual test, while the
+    // scheduled WeChat path stays silent and never sends a duplicate nudge.
+    if (channel.status(config).selected === 'console') console.log(message);
+    return message;
+  }
   if (planned.reason === 'commitment' && !force) {
     const message = '你之前说今天会训练。现在还方便去吗？\n不方便就直接说改期或今天不练，我会按你的选择调整，不追着催。';
-    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false, config });
-    await channel.send(result.message, config);
-    return result.message;
+    await deliverReminder({ eventType, date, message, config, reason: 'commitment' });
+    return message;
   }
   if (planned.scene === 'recovery_reminder') {
     const message = renderDecision({ decision: planned.decision, state });
-    const result = reminders.finalizeReminder({ eventType, date, message, skipped: false, config });
-    await channel.send(result.message, config);
-    return result.message;
+    await deliverReminder({ eventType, date, message, config, reason: 'recovery' });
+    return message;
   }
   const context = state.context;
   const prepared = reminders.prepareReminder({ eventType, date, config, context, force });
   const message = render(prepared.scene, prepared.facts, config);
-  const result = reminders.finalizeReminder({ eventType, date, message, skipped: prepared.skipped, config });
-  await channel.send(result.message, config);
-  return result.message;
+  if (prepared.skipped) return message;
+  await deliverReminder({ eventType, date, message, config, reason: 'scheduled' });
+  return message;
+}
+
+async function deliverReminder({ eventType, date, message, config, reason = 'scheduled' }) {
+  const delivery = await channel.send(message, config);
+  reminders.recordDelivery(eventType, date, message, delivery, config);
+  withDb(db => db.prepare("INSERT INTO chat_events(direction, event_type, text, parsed_intent, created_at) VALUES ('out', ?, ?, ?, ?)")
+    .run(`reminder:${eventType}`, message, JSON.stringify({ reason, delivery: delivery.ok ? 'sent' : 'failed' }), formatDateTime(new Date(), config)));
+  if (delivery.ok) logger.reminder('reminder delivered', { eventType, date, reason, channel: delivery.channel });
+  else logger.error('reminder delivery failed', { eventType, date, reason, error: delivery.reason || delivery.fallback_reason });
+  return delivery;
+}
+
+async function retryFailedReminders() {
+  const config = loadConfig();
+  const date = logicalDate(new Date(), config);
+  const failed = reminders.failedReminders(date, { maxAttempts: 3 });
+  const results = [];
+  for (const reminder of failed) {
+    const delivery = await channel.send(reminder.message, config);
+    reminders.recordDelivery(reminder.event_type, date, reminder.message, delivery, config);
+    if (delivery.ok) logger.reminder('reminder retry delivered', { eventType: reminder.event_type, date, attempt: Number(reminder.delivery_attempts || 0) + 1 });
+    else logger.error('reminder retry failed', { eventType: reminder.event_type, date, attempt: Number(reminder.delivery_attempts || 0) + 1, error: delivery.reason || delivery.fallback_reason });
+    results.push({ eventType: reminder.event_type, status: delivery.ok ? 'sent' : 'failed' });
+  }
+  return results;
 }
 
 function startChannelListener() {
@@ -254,4 +292,4 @@ function imageFailureReply(status) {
   return '收到图片了。图片识别还没有配置，我先不乱估。可以补一句文字描述，我会按文字记录。';
 }
 
-module.exports = { setup, configure, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, handleDueFollowups, startChannelListener, skills, dbPath };
+module.exports = { setup, configure, validate, doctor, initDatabase, counts, databaseSummary, backupDatabase, resetDatabase, exportDatabase, importDatabase, migrateGym, testChannel, channelStatus, llmStatus, testLlm, validateSkills, createSkill, handleIncoming, handleMessage, handleReminder, handleDueFollowups, retryFailedReminders, startChannelListener, skills, dbPath };

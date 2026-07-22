@@ -1,8 +1,8 @@
 const { complete, isEnabled } = require('./client');
 const logger = require('../utils/logger');
 
-const DEFAULT_SCENES = new Set(['chat', 'casual_greeting', 'user_anxious']);
-const RENDERABLE_MOVES = new Set(['ask_for_missing_context', 'offer_short_workout']);
+const DEFAULT_SCENES = new Set(['chat', 'casual_greeting', 'user_anxious', 'user_lazy', 'ask_plan', 'user_fatigued', 'daily_checkin', 'reschedule_request', 'workout_log', 'meal_log', 'weight_log']);
+const RENDERABLE_MOVES = new Set(['ask_for_missing_context', 'acknowledge_and_continue', 'request_record', 'offer_full_workout', 'offer_short_workout', 'offer_reschedule', 'recommend_recovery', 'suggest_next_meal', 'celebrate_consistency', 'review_and_restart']);
 
 async function polishReply({ scene, draft, userText, state, decision, persona, config, fetchImpl } = {}) {
   const contract = buildRenderContract({ scene, draft, state, decision, persona });
@@ -73,6 +73,7 @@ function buildRenderContract({ scene, draft, state = {}, decision = {}, persona 
   };
   const protectedFragments = unique([
     ...(decision.must_include || []),
+    ...(decision.options || []).filter(option => typeof option === 'string'),
     ...(plan ? [plan.type, ...plan.exercises.flatMap(exercise => [exercise.name, exercise.target])] : [])
   ]);
   return {
@@ -104,10 +105,7 @@ function factsPreserved(draft, output, contract) {
   return numbersPreserved(draft, output) && contract.required_literal_fragments.every(fragment => output.includes(fragment));
 }
 
-function isPolishableDecision(contract) {
-  const safety = contract.verified_state.risk_flags || {};
-  return RENDERABLE_MOVES.has(contract.coach_decision.move) && !safety.pain && !safety.high_rpe;
-}
+function isPolishableDecision(contract) { return RENDERABLE_MOVES.has(contract.coach_decision.move); }
 
 function numberTokens(value) {
   return (String(value || '').match(/\d+(?:\.\d+)?/g) || []).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));

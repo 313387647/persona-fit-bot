@@ -71,7 +71,7 @@ const { remember } = require('../src/memory/conversation-memory-service');
   resetDb({ confirmed: true });
   await handleText({ text: '我经常因为出差打乱训练。' });
   result = await handleText({ text: '今天出差，在酒店。' });
-  assert(result.decision.move === 'ask_for_missing_context' && result.reply.includes('酒店、附近有健身房，还是想改期'), 'A recurring travel barrier must ask for real constraints instead of inventing a workout.');
+  assert(result.decision.move === 'ask_for_missing_context' && /酒店.*健身房.*改期/.test(result.reply), 'A recurring travel barrier must ask for real constraints instead of inventing a workout.');
 
   console.log('P1 bounded coaching memory test passed.');
 })().catch(error => { console.error(error.stack || error.message); process.exitCode = 1; });
